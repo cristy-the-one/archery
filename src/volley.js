@@ -1,14 +1,11 @@
-import { advanceShot, createShot } from './physics.js'
+import { advanceToPlane, createShot } from './physics.js'
 
 export const rapidInterval = .235
 export const slowFactor = .3
 
-// Keep the clock for each shot independent. The disk, however, has a single
-// position at a given moment, even when several arrows are in the air.
 export class Volley {
   arrows = []
   cooldown = 0
-  missed = 0
 
   get flying() { return this.arrows.length > 0 }
 
@@ -24,33 +21,19 @@ export class Volley {
     return true
   }
 
-  // centerAt takes seconds from the start of this frame. Account for the
-  // fraction of a physics tick still in each arrow's accumulator.
-  advance(dt, level, centerAt){
-    this.missed=0
+  // Events are sorted by crossing time, not launch order. Removing a popped
+  // balloon or shattered disk never cancels arrows flying to another target.
+  advance(dt, distance){
     this.cooldown=Math.max(0,this.cooldown-dt)
-    let winner, lastMiss, count=0
+    const crossings=[]
+    let count=0
     for(const arrow of this.arrows){
       const start=arrow.time+arrow.remainder
-      const contact=advanceShot(arrow,dt,{
-        distance:level.distance, radius:level.radius,
-        centerAt:t=>centerAt(t-start)
-      })
-      if(!contact){
-        this.arrows[count++]=arrow
-        continue
-      }
-      const elapsed=contact.time-start
-      if(contact.type==='hit'){
-        if(!winner || elapsed<winner.elapsed)winner={arrow,elapsed}
-      } else {
-        this.missed++
-        lastMiss={arrow,elapsed}
-      }
+      const contact=advanceToPlane(arrow,dt,distance)
+      if(contact)crossings.push({arrow,elapsed:contact.time-start})
+      else this.arrows[count++]=arrow
     }
-    // A volley can earn only one star. It's spent when the target breaks.
-    if(winner)this.clear()
-    else this.arrows.length=count
-    return winner || (!count && lastMiss) || null
+    this.arrows.length=count
+    return crossings.sort((a,b)=>a.elapsed-b.elapsed)
   }
 }

@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { createTrees } from './trees.js'
-import { createTarget, radialMap, shadow } from './target.js'
+import { createTargets, radialMap, shadow } from './target.js'
 import { createBow } from './bow.js'
-import { createEffects } from './effects.js'
+import { arrowMesh, createEffects } from './effects.js'
+import { createBalloons } from './balloons.js'
 import { createButterflies } from './butterflies.js'
 import { createRain } from './rain.js'
 
@@ -53,10 +54,12 @@ export function createScene(canvas) {
   scene.add(sun,new T.HemisphereLight(0xffeeff,0xd990e5,1.65))
   const map=radialMap()
   const grove=plantGrove(scene,map)
-  const target=createTarget(scene,map)
+  const arrow=arrowMesh(map)
+  const targets=createTargets(scene,map,arrow)
+  const balloons=createBalloons(scene,map)
   const butterflies=createButterflies(scene,map)
   const rain=createRain(scene)
-  const effects=createEffects(scene,map)
+  const effects=createEffects(scene,map,arrow)
   const bow=createBow()
   let aspect
   function resize(){
@@ -70,15 +73,23 @@ export function createScene(canvas) {
   window.addEventListener('resize',resize)
   return {
     burst:effects.burst,
+    pop:balloons.pop,
+    reset() {
+      effects.reset()
+      balloons.reset()
+      targets([])
+    },
     render(state) {
-      const {time,level,center,age,hit,scale,reduced,draw,recoil,nocked,aim} = state
+      const {time,level,reduced,draw,recoil,nocked,aim} = state
       const breeze=reduced ? 0 : time
       grove(breeze,aspect,level.world)
-      target(center,level,breeze,scale,hit ? age : -1,reduced)
+      targets(state.targets,level,breeze,reduced)
+      balloons.update(state,aspect)
       rain(state,aspect)
       butterflies(state,aspect)
       effects.update(state,aspect)
-      bow.update({dt:state.dt,time,draw,recoil,aimX:aim.x,aimY:aim.y,aspect,nocked,reduced,world:level.world,fire:level.fire})
+      bow.update({dt:state.dt,time,draw,recoil,aimX:aim.x,aimY:aim.y,aspect,nocked,reduced,
+        world:level.world,fire:level.fire,multi:level.concurrent>1})
       renderer.clear()
       renderer.render(scene,camera)
       renderer.clearDepth()

@@ -150,6 +150,15 @@ export function createSound() {
       if(audible() && fire)rustle(900,.13,.28)
     },
     spell(on) { pulse(on?380:900,on?900:380,.2,.055) },
+    pop(kind) {
+      if(!audible())return
+      // Short rubber snap, then two soft, shimmering overtones.
+      rustle(2200,.075,.065)
+      pulse(675,95,.103,.105)
+      const glow=kind==='frost' ? 1850 : kind==='rainbow' ? 1270 : 1570
+      pulse(glow,glow*1.12,.36,.038)
+      pulse(glow*1.99,glow*2.18,.24,.018)
+    },
     hit(bullseye,level) {
       if(audible() && level.ice){
         rustle(5100,.17,.35)

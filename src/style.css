@@ -157,7 +157,7 @@ svg { display:block; width:1em; height:1em; flex:none }
   background:var(--glow);color:#31133a;text-shadow:none;-webkit-text-stroke:0;
 }
 #spells button[aria-pressed=true] {color:var(--glow)}
-#prompt, #wind, #coach, #feedback {
+#prompt, #wind, #coach, #tally, .single-hit {
   position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap;
 }
 #prompt {
@@ -175,10 +175,10 @@ svg { display:block; width:1em; height:1em; flex:none }
 #power {gap:1rem}
 .bar {width:11rem;height:.74rem;border-radius:20px;box-shadow:0 0 0 2px #956694;background:#28133f;overflow:hidden}
 .bar div {height:100%;background:linear-gradient(90deg,#ff80c0,#ffdb5b,#fff7a4);transform-origin:left}
-#distance,#aim,#prediction {
+.distance,.balloon,#aim,#prediction {
   position:absolute; transform:translate(-50%,-50%); left:0;top:0;
 }
-#distance, #wind, #coach {
+.distance, #wind, #coach {
   background:#2c1a45c9; border-radius:2rem;
   font-size:.94rem; padding:.22rem .75rem; box-shadow:inset 0 0 0 1px #ffecc047,0 2px 6px #34111f35;
 }
@@ -186,12 +186,16 @@ svg { display:block; width:1em; height:1em; flex:none }
 #aim {width:clamp(35px, 5.4vmin, 60px); color:white;filter:drop-shadow(0 1px 1px #20103b) drop-shadow(0 0 2px #331036)}
 #aim svg {width:100%;height:auto}
 #prediction {width:9px; height:9px; background:#fff; border:2px solid #fffed2; border-radius:100%;box-shadow:0 0 0 1px #632056,0 0 8px 4px #ffdb42}
-#feedback {
-  top:20%; font:600 2.45rem/1.1 var(--title); color:#ffef83;
+#tally {top:var(--inset);padding:.7rem 1.3rem;font:600 1.25rem var(--title);color:#fff3b1}
+#feedback span {
+  position:absolute; white-space:nowrap; transform:translateX(-50%);
+  font:600 2.45rem/1.1 var(--title); color:#ffef83;
   text-shadow:0 3px 0 #542041,0 5px 10px #410d4d90;
   -webkit-text-stroke:.23rem #562357; paint-order:stroke fill;
 }
-#feedback:not(:empty) {animation:reward .92s both}
+#feedback span {animation:reward .92s both}
+.single-hit {top:20%}
+#feedback .local-hit {font-size:clamp(17px,3.8vmin,40px)}
 #coach {bottom:calc(var(--inset) + 4.65rem);padding:.5rem 1.1rem;background:#3a2056ec}
 #loading { display:grid;place-items:center;background:#35215096;backdrop-filter:blur(16px);font-size:1.5rem;text-align:center;padding:1rem }
 dialog {
@@ -216,6 +220,14 @@ dialog:has(#picker:not([hidden])) .mascot {display:none}
 }
 #picker b {font:600 1.06rem/1.1 var(--title)}
 #picker small {font-size:.77rem;color:#ffe599}
+#festival {
+  display:flex;align-items:center;justify-content:center;gap:.75rem;
+  width:100%; margin:-.5rem 0 1rem; padding:.63rem;
+  border:.12rem solid var(--gold); border-radius:1rem;
+  background:linear-gradient(125deg,#a3296d,#763db0 50%,#106899);
+  font:600 1.19rem var(--title);text-shadow:0 .1rem .15rem #34163a;
+}
+#festival small{font:800 .85rem Nunito,sans-serif;color:#ffed9d}
 @media(max-width:500px){
   #picker{gap:.43rem}
   #picker b{font-size:.9rem}
@@ -283,7 +295,9 @@ input {accent-color:#ffc843;width:1.2rem;height:1.2rem;margin:0}
   #instructions i {display:none}
   #instructions {gap:.7rem;font-size:.92rem}
   #coach {bottom:10.8rem;white-space:normal;width:max-content;max-width:92vw;text-align:center}
-  #feedback {top:25%;font-size:2rem}
+  .single-hit {top:25%}
+  #feedback .single-hit{font-size:2rem}
+  #tally {top:5.8rem; font-size:1rem}
   .stage {padding-right:1rem}
   .portrait {width:4.1rem;height:4.1rem}
 }

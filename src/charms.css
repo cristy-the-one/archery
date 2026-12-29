@@ -1,0 +1,79 @@
+#charms {
+  position:absolute;
+  left:50%; transform:translateX(-50%);
+  bottom:calc(var(--inset) + .22rem);
+  display:flex;
+  align-items:stretch;
+  pointer-events:none;
+  gap:.58rem;
+  width:max-content;
+  max-width:96vw;
+}
+
+#prompt:not([hidden]) ~ #charms { margin-bottom:4rem }
+
+.charm {
+  display:flex;
+  align-items:center;
+  gap:.42rem;
+  padding:.35rem .88rem .35rem .44rem;
+  border:.12rem solid transparent;
+  border-radius:3rem;
+  background:linear-gradient(170deg, var(--jewel), #2d1649 83%) padding-box,
+    linear-gradient(#fff8c7, var(--light)) border-box;
+  box-shadow:0 .13rem .25rem .08rem #2b0d46a6,inset 0 .11rem 0 #ffffff35;
+  font:600 1rem/1.05 var(--title);
+  text-shadow:0 .1rem .15rem #231137c9;
+  animation:pop .28s;
+}
+.charm.rainbow {
+  --jewel:#aa3266;
+  --light:#ff94b9;
+  --bar:linear-gradient(90deg, #ff74b5,#ffdb67,#6bfecb,#ab96ff);
+}
+.charm.frost {
+  --jewel:#167299;
+  --light:#83f9ff;
+  --bar:linear-gradient(90deg,#45dfed,#ddfaff);
+}
+.charm.sparkle {
+  --jewel:#803cbd;
+  --light:#ffcf61;
+  --bar:linear-gradient(90deg,#ff9b3a,#fff487);
+}
+.charm svg {
+  width:1.9rem; height:1.9rem;
+  filter:drop-shadow(0 .08rem .1rem #17022f81);
+}
+.charm > span { min-width:2.9em }
+.charm-time {
+  display:block;
+  height:.26rem;
+  border-radius:2rem;
+  margin-top:.28rem;
+  background:#240f36cf;
+  box-shadow:0 0 0 1px #ffffff36;
+}
+.charm-time i {
+  display:block;
+  height:100%;
+  transform-origin:left;
+  border-radius:inherit;
+  background:var(--bar);
+}
+
+@media(max-width:775px) and (min-height:501px) {
+  #charms { bottom:calc(var(--inset) + 5.2rem) }
+}
+@media(max-width:660px) and (min-height:501px) {
+  #charms { bottom:6.85rem }
+}
+@media(max-width:520px), (max-height:500px) {
+  #charms { gap:.36rem }
+  .charm { font-size:.93rem; padding:.32rem .56rem .32rem .3rem; gap:.3rem }
+  .charm svg { width:1.5rem; height:1.5rem }
+}
+@media(max-height:500px) {
+  #charms { left:56%; bottom:12px; max-width:59vw }
+  #prompt:not([hidden]) ~ #charms { margin-bottom:3.1rem }
+}

@@ -58,20 +58,26 @@ function step(shot, distance, floor) {
  */
 export function advanceShot(shot, dt, target) {
   if (shot.impact) return shot.impact
+  const impact=advanceToPlane(shot,dt,target.distance)
+  if(impact?.type==='plane'){
+    const {x,y}=target.centerAt(impact.time)
+    impact.offset=Math.hypot(impact.position.x-x,impact.position.y-y)
+    impact.type=impact.offset<=target.radius?'hit':'miss'
+  }
+  return impact
+}
+
+// All disks and balloons at a range share one depth. For a volley, step to
+// that plane first, then resolve the crossings in chronological order.
+export function advanceToPlane(shot, dt, distance) {
+  if(shot.impact)return shot.impact
   shot.remainder += dt
   while (shot.remainder + 1e-12 >= STEP) {
     shot.remainder -= STEP
-    const contact = step(shot, target.distance, GROUND_Y)
+    const contact = step(shot, distance, GROUND_Y)
     if (!contact) continue
     const { position, time } = shot
-    let offset = Infinity
-    let type = 'ground'
-    if (contact === 'plane') {
-      const { x, y } = target.centerAt(time)
-      offset = Math.hypot(position.x - x, position.y - y)
-      type = offset <= target.radius ? 'hit' : 'miss'
-    }
-    shot.impact = { type, time, position: position.clone(), offset }
+    shot.impact = { type:contact, time, position: position.clone(), offset:Infinity }
     return shot.impact
   }
   return null

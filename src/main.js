@@ -1,6 +1,8 @@
 import { coastAfterMiss, GROUND_Y } from './physics.js'
 import { Volley, rapidInterval, slowFactor } from './volley.js'
-import { levels, goal, centerAt, prepareShot, assistLevel, pointsFor } from './levels.js'
+import { levels, festival, goal, prepareShot, assistLevel } from './levels.js'
+import { Field, clearedIds } from './field.js'
+import { createCharms } from './charms.js'
 import { createScene } from './scene.js'
 import { createSound } from './sound.js'
 
@@ -8,6 +10,10 @@ const $ = id => document.getElementById(id)
 const canvas = $('game')
 const menu = $('menu')
 const sound = createSound()
+const updateCharms=createCharms()
+const labels=[...document.querySelectorAll('.distance')]
+const balloonLabels=[...document.querySelectorAll('.balloon')]
+const popups=[]
 const clamp = (n, low, high) => Math.min(high, Math.max(low,n))
 const aspect = () => innerWidth/innerHeight
 const inputKeys = new Set()
@@ -18,26 +24,30 @@ let progress = {}
 try { progress = JSON.parse(localStorage.getItem(saveKey)) || {} } catch {}
 const count = n => Number.isSafeInteger(n) && n>0 ? n : 0
 let index = Math.min(count(progress.index),levels.length-1)
-let hits = Math.min(count(progress.hits),goal)
+const initialHits = Math.min(count(progress.hits),goal)
 let score = count(progress.score)
 let muted = !!progress.muted
 let gentle = !!progress.gentle
 let reduced = progress.reduced ?? matchMedia('(prefers-reduced-motion: reduce)').matches
 let level = levels[index]
+let field = new Field(level,clearedIds(initialHits,progress.cleared))
 let journey=null, pickerOrigin='pause'
 let world
-let page, landed, drawSource, startDraw, coachUntil
+let page, missedArrow, drawSource, startDraw, coachUntil
 const volley=new Volley()
 let rapid=false, focused=false, firedInPress=false
 let uiTime=0, lastRelease=-1, slow=1
-let time=0, phase=0, misses=0, age=0, spawnAge=1, keyTime=0
-let hit=false, played=false, keyboard=false
+let time=0, misses=0, keyTime=0, lastHit=-1
+let played=false, keyboard=false
 let lastFrame=performance.now()
-let targetIndex = Math.min(hits,goal-1)
+
+function journeyState(){
+  return journey || {index,hits:field.hits,cleared:field.cleared,score}
+}
 
 function save(){
   try {
-    const saved=journey || {index,hits,score}
+    const saved=journeyState()
     localStorage.setItem(saveKey, JSON.stringify({...saved,muted,gentle,reduced}))
   } catch { /* Optional, e.g. when playing in a private window. */ }
 }
@@ -58,39 +68,48 @@ function updateLabels(){
   $('landscape').dataset.world=level.world
   $('range').toggleAttribute('data-rain',!!level.rain)
   sound.rain(!!level.rain)
-  $('level').textContent=(journey?'Practice · ':'Level ')+(index+1)
+  $('level').textContent=level.endless ? 'Free play' : (journey?'Practice · ':'Level ')+(index+1)
   $('name').textContent=level.name
   $('points').textContent=score.toLocaleString()
-  $('distance').textContent=level.distance+' m'
-  $('progress').setAttribute('aria-label',hits+' of '+goal+' targets hit')
-  document.querySelectorAll('#progress svg').forEach((el,i)=>el.classList.toggle('earned',i<hits))
+  for(const label of labels)label.textContent=level.distance+' m'
+  $('progress').hidden=!!level.endless
+  $('tally').hidden=!level.endless
+  $('tally').textContent=field.hits + (field.hits===1?' target':' targets')
+  $('progress').setAttribute('aria-label',field.hits+' of '+goal+' targets hit')
+  document.querySelectorAll('#progress svg').forEach((el,i)=>el.classList.toggle('earned',i<field.hits))
   const wind=level.wind.x
   $('wind').hidden=!wind
   $('wind').textContent=(wind<0?'←  ':'')+Math.abs(wind)+' m/s'+(wind>0?'  →':'')
 }
-function newLevel(i,restoredHits=0){
+function newLevel(i,cleared=[]){
   index=i
-  level=levels[i]
-  phase=misses=age=spawnAge=0
-  hits=restoredHits
-  targetIndex=Math.min(goal-1,hits)
-  hit=false
+  level=i===levels.length ? festival : levels[i]
+  field=new Field(level,cleared)
+  misses=0
+  field.view(aspect(),reduced,movementRate())
+  lastHit=lastRelease=-1
   volley.clear()
-  landed=null
-  lastRelease=-1
-  $('feedback').textContent=''
+  world.reset()
+  missedArrow=null
+  for(const popup of popups)popup.el.remove()
+  popups.length=0
   $('coach').hidden=true
-  if (keyboard) { aim.x=0; aim.y=.092 }
+  if(keyboard){
+    const first=field.snapshot().targets[0]?.center
+    aim.x=first?first.x*2/(aspect()*level.distance):0
+    aim.y=first?first.y*2/level.distance:.092
+  }
   updateLabels()
   save()
   closeMenu()
-  if(hits===goal)showMenu('win')
+  render(0)
+  if(field.complete)showMenu('win')
 }
 
 // Practice can begin before or after a level. Only the journey writes stars
 // to disk, even if a player changes settings or reloads during practice.
 function practice(i){
-  journey??={index,hits,score}
+  journey=journeyState()
   score=0
   newLevel(i)
 }
@@ -98,8 +117,9 @@ function returnToJourney(){
   const saved=journey
   journey=null
   score=saved.score
-  newLevel(saved.index,saved.hits)
+  newLevel(saved.index,saved.cleared)
 }
+$('festival').onclick=()=>practice(levels.length)
 const themes=['Butterflies','Butterfly rescue','Sun shower','Fire arrows','Fire & ice',
   'Rain & fire','Moonlit webs','Rain & ice','Fire & ice']
 levels.forEach((range,i)=>{
@@ -110,7 +130,7 @@ levels.forEach((range,i)=>{
   const title=document.createElement('b')
   title.textContent=themes[i]
   const distance=document.createElement('small')
-  distance.textContent='Level '+(i+1)+' · '+range.distance+' m'
+  distance.textContent='Level '+(i+1)+' · '+(range.concurrent===1?'1 at a time':range.concurrent+' at once')
   choice.append(title,distance)
   choice.onclick=()=>practice(i)
   $('picker').append(choice)
@@ -163,7 +183,7 @@ function showMenu(kind){
     $('links').append(button)
   }
   $('links').replaceChildren()
-  $('picker').hidden=kind!=='pick'
+  $('picker').hidden=$('festival').hidden=kind!=='pick'
   $('trophy').hidden=kind!=='win'
   $('controls').hidden=kind!=='help'
   $('options').hidden=kind!=='pause' && kind!=='help'
@@ -179,7 +199,7 @@ function showMenu(kind){
   } else if (kind==='pause'){
     subtitle='Petalshot'
     heading='Taking a break'
-    desc=(journey?'Practice':'Level '+(index+1))+' · '+level.name
+    desc=level.endless?'Balloon Festival · '+field.hits+' targets':(journey?'Practice':'Level '+(index+1))+' · '+level.name
     button='Resume'
     link('How to play',()=>showMenu('help'))
     link('Practice',()=>showMenu('pick'))
@@ -255,11 +275,12 @@ function movementRate(){
   return level.speed*(reduced ? .55 : 1)*[1,.74,.5,.26][assistance]
 }
 function plan(){
-  return prepareShot(aim,rapid?1:drawAmount(),level,aspect(),assistLevel(misses,gentle),
-    t=>centerAt(level,targetIndex,phase+t*movementRate(),aspect()))
+  const help=field.sightHelp(aim,assistLevel(misses,gentle))
+  return prepareShot(aim,rapid?1:drawAmount(),field.range,aspect(),help,
+    (t,point)=>field.nearest(point,t)?.center || point)
 }
 function begin(source){
-  if(drawSource || menu.open || hits===goal || (!rapid && (landed || volley.flying)))return
+  if(drawSource || menu.open || field.complete || (!rapid && (volley.flying || !field.ready)))return
   played=true
   firedInPress=false
   drawSource=source
@@ -267,7 +288,8 @@ function begin(source){
   if(!rapid) sound.draw()
 }
 function fire(){
-  if(landed || volley.cooldown>0 || !volley.launch(plan(),level.wind,rapid))return
+  if(!field.ready || field.complete || volley.cooldown>0 || !volley.launch(plan(),level.wind,rapid))return
+  missedArrow=null
   lastRelease=uiTime
   firedInPress=true
   $('coach').hidden=true
@@ -333,115 +355,147 @@ function moveKeys(dt){
   aim.y=clamp(aim.y+speed*(pressed('ArrowUp','KeyW')-pressed('ArrowDown','KeyS')),-.94,.94)
 }
 
-function resolve(arrow,center){
-  landed=arrow
-  const contact=arrow.impact
-  hit=contact.type==='hit'
-  age=0
-  if(hit){
-    const points=pointsFor(contact.offset/level.radius)
-    score+=points
-    hits++
-    misses=0
-    arrow.relative={x:contact.position.x-center.x,y:contact.position.y-center.y}
-    const cheer=level.web?'Butterfly free!':level.ice?'Ice shattered!':'You got it!'
-    $('feedback').textContent=(points===100?'Bullseye!':points===75&&!level.ice&&!level.web?'Great shot!':cheer)+'  +'+points
-    sound.hit(points===100,level)
-    world.burst(contact.position,level.radius)
-    updateLabels()
-    save()
-  } else {
+function celebrate(text,center){
+  const el=document.createElement('span')
+  el.textContent=text
+  if(level.concurrent>1 || center.kind){
+    el.className='local-hit'
+    const d=level.distance
+    position(el,clamp(2*center.x/d/aspect(),-.67,.67),clamp(2*center.y/d+.14,-.25,.55))
+  }else{
+    el.className='single-hit'
+  }
+  $('feedback').append(el)
+  popups.push({el,until:uiTime+.92})
+}
+
+function resolve(event){
+  const {type,center,points,arrow,bullseye}=event
+  if(type==='miss'){
+    if(uiTime-lastHit<.62)return
+    misses++
+    if(volley.flying || (rapid&&drawSource))return
+    missedArrow=arrow
+    missedArrow.age=0
     sound.miss()
-    const low=contact.type==='ground'||contact.position.y<center.y-level.radius
+    const {position,type:surface}=arrow.impact
     if(misses===2)coach('Pip’s helping you aim! Try again.')
     else if(misses===4)coach('Extra magic! Aim for the gold star.')
-    else if(low)coach(rapid?'Aim a little higher.':'Hold a little longer, or aim higher.')
-    else if(contact.position.y>center.y+level.radius)coach('A little lower this time.')
+    else if(surface==='ground'||(center && position.y<center.y-field.range.radius))coach(rapid?'Aim a little higher.':'Hold a little longer, or aim higher.')
+    else if(center && position.y>center.y+field.range.radius)coach('A little lower this time.')
     else if(level.sway)coach('Try aiming just ahead of the target.')
     else coach('Line up the little circle with the star.')
+    return
+  }
+  misses=0
+  score+=points
+  lastHit=uiTime
+  $('coach').hidden=true
+  if(type==='balloon'){
+    sound.pop(center.kind)
+    world.pop(center.kind,{x:center.x,y:center.y,z:-level.distance},center.radius,reduced)
+    celebrate('+'+points,center)
+  }else{
+    const cheer=level.web?'Butterfly free!':level.ice?'Ice shattered!':'You got it!'
+    const praise=bullseye?'Bullseye!':level.concurrent===1?cheer:''
+    celebrate((praise?praise+'  ':'')+'+'+points,center)
+    sound.hit(bullseye,level)
+    world.burst(arrow.impact.position,field.range.radius)
+  }
+  updateLabels()
+  save()
+  if(field.complete){
+    volley.clear()
+    cancelDraw()
   }
 }
 
 function simulate(dt){
   uiTime+=dt
-  spawnAge+=dt
   moveKeys(dt)
-  // Keep the player's hands, input and reward timing responsive. Scenery,
-  // droplets, target and every arrow share the slowed world clock.
+  while(popups.length && popups[0].until<uiTime)popups.shift().el.remove()
   slow+=((focused?slowFactor:1)-slow)*(1-Math.exp(-dt*13))
   const step=dt*slow*(volley.flying && !rapid ? .63 : 1)
   time+=step
-  const rate=movementRate()
-  const targetAt=t=>centerAt(level,targetIndex,phase+t*rate,aspect())
-  const result=volley.advance(step,level,targetAt)
-  misses+=volley.missed
-  if(result){
-    resolve(result.arrow,targetAt(result.elapsed))
-    phase+=rate*result.elapsed
-  } else if(!hit){
-    phase+=step*rate
+  field.view(aspect(),reduced,movementRate())
+  if(missedArrow){
+    missedArrow.age+=dt
+    coastAfterMiss(missedArrow,step)
+    if(missedArrow.age>.36)missedArrow=null
   }
-  if(landed && !result){
-    age+=dt
-    coastAfterMiss(landed,step)
-    if(age >= (hit ? 1 : rapid ? .08 : .38)){
-      if(hits===goal){
-        sound.win()
-        showMenu('win')
-        return
-      }
-      if(hit){
-        spawnAge=0
-        targetIndex=hits
-        $('feedback').textContent=''
-      }
-      landed=null
-      hit=false
+  // Apply each pop at its instant of contact. The next arrow in the same
+  // frame may encounter a newly frozen disk or earn double points.
+  let advanced=0
+  for(const {arrow,elapsed} of volley.advance(step,level.distance)){
+    const part=clamp(elapsed-advanced,0,step-advanced)
+    if(part>0)field.advance(part,dt*part/step)
+    advanced+=part
+    const event=field.resolve(arrow)
+    if(event)resolve(event)
+  }
+  if(step>advanced)field.advance(step-advanced,dt*(1-advanced/step))
+  if(field.complete){
+    if(field.finishAge>=1){
+      sound.win()
+      showMenu('win')
     }
+    return
   }
-  if(rapid && drawSource && !landed && spawnAge>.12 && (firedInPress || drawAmount()>.19))fire()
+  if(rapid && drawSource && (firedInPress || drawAmount()>.19))fire()
 }
 
 function position(el,x,y){
   el.style.left=(50+x*50)+'%'
   el.style.top=(50-y*50)+'%'
 }
-function overlay(center,draw){
+function overlay(targets,balloons,draw){
   const d=level.distance
-  const moving=volley.flying
-  const pulling=!!drawSource&&!hit
-  $('aim').hidden=(moving&&!rapid)||hit
-  $('distance').hidden=hit
+  const pulling=!!drawSource
+  $('aim').hidden=(volley.flying&&!rapid) || !field.ready
   position($('aim'),aim.x,aim.y)
-  position($('distance'),center.x*2/(d*aspect()),(center.y-level.radius)*2/d-.085)
+  const active=targets.filter(t=>!t.hit)
+  labels.forEach((label,i)=>{
+    const disk=active[i]
+    label.hidden=!disk
+    if(disk){
+      const {x,y}=disk.center
+      position(label,x*2/(d*aspect()),(y-field.range.radius)*2/d-.085)
+      const nearAim=Math.hypot(x/d-aim.x*aspect()/2,(y-field.range.radius)/d-.0425-aim.y/2)<.063
+      label.style.opacity=nearAim ? '.16' : '1'
+    }
+  })
+  balloonLabels.forEach((label,i)=>{
+    const b=balloons[i]
+    label.hidden=!b
+    if(b)position(label,b.x*2/(d*aspect()),b.y*2/d)
+  })
   $('charge').setAttribute('stroke-dashoffset',rapid?volley.cooldown/rapidInterval:1-draw)
   $('power').hidden=!pulling || rapid
   $('instructions').hidden=pulling || rapid
   $('rapidInstructions').hidden=!rapid
-  $('prompt').hidden=hit || (played&&!pulling) || (rapid&&pulling)
-  if(uiTime>coachUntil)$('coach').hidden=true
+  $('prompt').hidden=!field.ready || (played&&!pulling) || (rapid&&pulling)
+  updateCharms(field.bonuses)
+  if(uiTime>coachUntil || (!$('prompt').hidden && Object.values(field.charms).some(Boolean)))$('coach').hidden=true
   $('prediction').hidden=true
   if(pulling){
     $('power').firstElementChild.textContent=draw>=1?'Release!':'Drawing'
     $('power').lastElementChild.firstElementChild.style.transform='scaleX('+draw+')'
     const p=plan().impact?.position
     if(p && p.y>GROUND_Y){
-      const x=p.x*2/(d*aspect()), y=p.y*2/d
-      position($('prediction'),x,y)
+      position($('prediction'),p.x*2/(d*aspect()),p.y*2/d)
       $('prediction').hidden=false
     }
   }
   $('landscape').style.transform=reduced?'':'scale(1.025) translate('+(-aim.x*.8)+'%,'+aim.y*.75+'%)'
 }
 function render(dt){
-  const center=centerAt(level,targetIndex,phase,aspect())
-  const draw=hit ? 0 : rapid && drawSource ? Math.min(1,drawAmount()*5,1-volley.cooldown/rapidInterval) : drawAmount()
-  overlay(center,draw)
-  const scale=reduced?1:hit ? clamp((.93-age)/.36,0,1): Math.min(spawnAge*4,1)
-  const shot=landed || volley.arrows[0]
-  world.render({dt:dt*slow,center,level,time,draw,aim,shot,hit,age,reduced,scale,
+  const {targets,balloons}=field.snapshot()
+  const draw=!field.ready ? 0 : rapid && drawSource ? Math.min(1,drawAmount()*5,1-volley.cooldown/rapidInterval) : drawAmount()
+  overlay(targets,balloons,draw)
+  const shot=volley.arrows[0] || missedArrow
+  world.render({dt:dt*slow,targets,balloons,level:field.range,time,draw,aim,shot,hit:uiTime-lastHit<.16,reduced,
     others:volley.arrows.slice(1),
-    nocked:!shot || (rapid&&!hit && volley.cooldown<rapidInterval*.72),
+    nocked:field.ready && (!volley.flying || (rapid && volley.cooldown<rapidInterval*.72)),
     recoil:Math.max(0,1-(uiTime-lastRelease)/(rapid ? .18 : .42))})
 }
 function frame(now){
@@ -452,11 +506,12 @@ function frame(now){
 }
 try {
   world=createScene(canvas)
+  field.view(aspect(),reduced,movementRate())
   updateLabels()
   updateSound()
   render(0)
   $('loading').hidden=true
-  if(hits===goal)showMenu('win')
+  if(field.complete)showMenu('win')
   requestAnimationFrame(frame)
 } catch(error){
   $('loading').textContent='This glade needs WebGL 2. Try opening the game in Chrome or Edge with graphics acceleration on.'

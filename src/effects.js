@@ -3,9 +3,9 @@ import { createFlame } from './flame.js'
 import { STEP } from './physics.js'
 
 const up = new T.Vector3(0,1,0)
-const maxShots=6, trailLength=20
+const maxShots=6, trailLength=20, sparksPerHit=44
 
-function arrowMesh(soft) {
+export function arrowMesh(soft) {
   const mesh = new T.Group()
   function part(geometry,material,y) {
     const m = new T.Mesh(geometry,material)
@@ -55,7 +55,7 @@ function petalGeometry() {
   return g
 }
 
-export function createEffects(scene,soft){
+export function createEffects(scene,soft,prototype){
   const dummy=new T.Object3D()
   function batch(geometry,count,colors,map=null){
     const material=new T.MeshBasicMaterial({map, side:T.DoubleSide,transparent:!!map,depthWrite:!map})
@@ -73,7 +73,11 @@ export function createEffects(scene,soft){
     [0xba98ff,0x87ffef,0xd4e7ff,0xffffff,0xff8aff],
   ]
   let world
-  const confetti=batch(twinkle,44,burstColors[0])
+  // Keep each hit alive for its full animation, even if a volley hits all
+  // three targets in one frame. All sparks still use a single draw call.
+  const bursts=Array.from({length:3},()=>({age:1,origin:new T.Vector3(),radius:1}))
+  let nextBurst=0
+  const confetti=batch(twinkle,sparksPerHit*bursts.length,burstColors[0])
   const petals=batch(petalGeometry(),64,[0xffdfdd,0xff8cb3,0xffafca])
   const fireflies=batch(twinkle,48,[0xfff1a3,0xffffea,0xfefacd])
   const glows=batch(new T.PlaneGeometry(1,1),48,[0xffa820,0xffe132],soft)
@@ -87,7 +91,6 @@ export function createEffects(scene,soft){
   const embers=batch(twinkle,capacity,[0xffba39,0xfff8b6,0xff6a4f])
   // Pool the render objects. A shot keeps its trail if it moves between
   // state.shot and state.others as a new arrow leaves the bow.
-  const prototype=arrowMesh(soft)
   const slots=Array.from({length:maxShots},(_,index)=>{
     const arrow=prototype.clone()
     scene.add(arrow)
@@ -97,9 +100,6 @@ export function createEffects(scene,soft){
       count:0,sampleTime:0,offset:index*.46,
     }
   })
-  const origin=new T.Vector3()
-  let burstAge=2
-  let burstRadius=1
   let lastTime
   const seeds=Array.from({length:64},(_,i)=>({
     x:(i*.618033+.1)%1,y:(i*.37113+.51)%1,d:2+(i*3.393)%19
@@ -113,10 +113,8 @@ export function createEffects(scene,soft){
 
   function drawShot(slot,state,t) {
     const {arrow,shot,flame,path}=slot
-    const {level,age,scale,center,reduced}=state
-    const stuck=shot?.impact?.type==='hit'
-    let size=stuck?scale:shot?.impact?T.MathUtils.clamp((.38-age)*6,0,1):1
-    if(stuck && level.ice && !reduced)size*=1-T.MathUtils.smoothstep(age,.1,.2)
+    const {level,reduced}=state
+    const size=shot?.impact ? T.MathUtils.clamp((.38-(shot.age??state.age??0))*6,0,1) : 1
     arrow.visible=!!shot && shot.time>0 && size>0
     if(!arrow.visible){
       flame(null,0)
@@ -128,10 +126,6 @@ export function createEffects(scene,soft){
     arrow.scale.setScalar(size*Math.min(1,d/2.7))
     arrow.position.copy(shot.position)
     arrow.quaternion.setFromUnitVectors(up,shot.direction)
-    if(stuck){
-      arrow.position.x=center.x+shot.relative.x*scale
-      arrow.position.y=center.y+shot.relative.y*scale
-    }
     const airborne=!shot.impact || shot.impact.type==='miss'
     const burn=level.fire && airborne
     let angle=0
@@ -180,10 +174,22 @@ export function createEffects(scene,soft){
   }
 
   return {
-    burst(hit,r) {
-      burstAge=0
-      origin.copy(hit)
-      burstRadius=r
+    burst(hit,radius) {
+      const burst=bursts[nextBurst]
+      nextBurst=(nextBurst+1)%bursts.length
+      burst.age=0
+      burst.origin.copy(hit)
+      burst.radius=radius
+    },
+    reset() {
+      for(const burst of bursts)burst.age=1
+      for(const slot of slots){
+        slot.shot=null
+        slot.arrow.visible=false
+        slot.flame(null,0)
+      }
+      trail.visible=blaze.visible=embers.visible=confetti.visible=false
+      lastTime=undefined
     },
     update(state, aspect) {
       const {time,dt,shot,others=[],level,reduced}=state
@@ -220,20 +226,23 @@ export function createEffects(scene,soft){
         glows.instanceMatrix.needsUpdate=fireflies.instanceMatrix.needsUpdate=true
       }
 
-      burstAge+=dt
-      confetti.visible=burstAge<.85 && !reduced
-      if(confetti.visible){
-        const p=burstAge/.85
-        for(let i=0;i<confetti.count;i++){
+      confetti.count=0
+      for(const burst of bursts){
+        burst.age+=dt
+        if(burst.age>=.85 || reduced)continue
+        const {origin,radius}=burst
+        const p=burst.age/.85
+        for(let i=0;i<sparksPerHit;i++){
           const a=i*2.4
-          const r=burstRadius*(.4+seeds[i].y*2.5)*Math.sqrt(p)
+          const r=radius*(.4+seeds[i].y*2.5)*Math.sqrt(p)
           dummy.rotation.set(0,0,a+p*4)
-          put(confetti,i,origin.x+r*Math.cos(a),
-            origin.y+r*Math.sin(a)+burstRadius*(p-1.6*p*p),origin.z+r*.51+.1,
-            burstRadius*(.04+seeds[i].x*.115)*(1-p*p))
+          put(confetti,confetti.count++,origin.x+r*Math.cos(a),
+            origin.y+r*Math.sin(a)+radius*(p-1.6*p*p),origin.z+r*.51+.1,
+            radius*(.04+seeds[i].x*.115)*(1-p*p))
         }
-        confetti.instanceMatrix.needsUpdate=true
       }
+      confetti.visible=confetti.count>0
+      if(confetti.visible)confetti.instanceMatrix.needsUpdate=true
 
       for(const slot of slots){
         if(slot.shot!==shot && !others.includes(slot.shot))slot.shot=null

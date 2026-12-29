@@ -187,31 +187,55 @@ export function shadow(map) {
   return m
 }
 
-export function createTarget(scene, soft) {
-  const group = new T.Group()
-  scene.add(group)
-  const shade=shadow(soft)
-  scene.add(shade)
-  const side=new T.Mesh(new T.CylinderGeometry(.98,.96,.19,80),new T.MeshStandardMaterial({color:0xb15b3c}))
+const up=new T.Vector3(0,1,0)
+
+// Each target keeps its own hinges, embedded arrow and breakable parts.
+// The painted faces and static meshes are shared across the whole range.
+export function createTargets(scene,soft,arrow){
+  const shared={
+    arrow, shade:shadow(soft),
+    side:new T.Mesh(new T.CylinderGeometry(.98,.96,.19,80),new T.MeshStandardMaterial({color:0xb15b3c})),
+    plate:new T.Mesh(new T.CircleGeometry(1,96),new T.MeshBasicMaterial({map:texture(1024,1024,face)})),
+    edge:new T.Mesh(new T.TorusGeometry(.973,.026,10,96),new T.MeshStandardMaterial({
+      color:0xffbc40,roughness:.29,metalness:.26
+    })),
+    wing:new T.PlaneGeometry(1.09,1.09),
+    feathers:texture(512,512,wing),
+  }
+  const slots=[]
+  return function updateTargets(targets,level,time,reduced){
+    for(const slot of slots)if(slot)slot.root.visible=false
+    for(const target of targets){
+      const slot=slots[target.id]??=createSlot(scene,shared)
+      slot.root.visible=true
+      slot.update(target,level,time,reduced)
+    }
+  }
+}
+
+function createSlot(scene,shared){
+  const root=new T.Group()
+  const group=new T.Group()
+  const shade=shared.shade.clone()
+  shade.material=shared.shade.material.clone()
+  root.add(group,shade)
+  scene.add(root)
+  const arrow=shared.arrow.clone()
+  const side=shared.side.clone()
   side.rotation.x=Math.PI/2
   side.position.z=-.106
-  group.add(side)
-  const plate=new T.Mesh(new T.CircleGeometry(1,96),new T.MeshBasicMaterial({map:texture(1024,1024,face)}))
-  group.add(plate)
-  const edge=new T.Mesh(new T.TorusGeometry(.973,.026,10,96),new T.MeshStandardMaterial({
-    color:0xffbc40,roughness:.29,metalness:.26
-  }))
+  const plate=shared.plate.clone()
+  const edge=shared.edge.clone()
   edge.position.z=-.02
-  group.add(edge)
+  group.add(side,plate,edge,arrow)
   const vanes = []
   const material = new T.MeshBasicMaterial({
-    map:texture(512,512,wing),transparent:true,side:T.DoubleSide,depthWrite:false,alphaTest:.02
+    map:shared.feathers,transparent:true,side:T.DoubleSide,depthWrite:false,alphaTest:.02
   })
-  const geometry=new T.PlaneGeometry(1.09,1.09)
   for(const sign of [-1,1]){
     const hinge=new T.Group()
     hinge.position.set(.9*sign,.04,-.11)
-    const vane=new T.Mesh(geometry,material)
+    const vane=new T.Mesh(shared.wing,material)
     vane.position.set(.47,.1,0)
     hinge.scale.x=sign
     hinge.add(vane)
@@ -219,30 +243,41 @@ export function createTarget(scene, soft) {
     vanes.push(hinge)
   }
 
-  let web,crystal,frozenWings
-  const wings=material.map
-  return function updateTarget({x,y},level,time,scale,hitAge,reduced=false) {
+  let web,crystal
+  function update({id,center:{x,y},scale,age,hit,arrow:shot},level,time,reduced) {
+    const hitAge=hit ? age : -1
+    const wingTime=time+id*.43
     const {distance:d,radius:r} = level
     const breaking=level.ice && hitAge>=0 && !reduced
     if(level.ice && !crystal){
-      crystal=createCrystal(group,texture(1024,1024,snowFace))
-      frozenWings=texture(512,512,c=>wing(c,true))
+      shared.frozenFace??=texture(1024,1024,snowFace)
+      shared.frozenWings??=texture(512,512,c=>wing(c,true))
+      crystal=createCrystal(group,shared.frozenFace)
     }
-    if(level.web && !web)web=createWeb(group,texture)
-    web?.(!!level.web,time,hitAge,scale,reduced)
+    if(level.web && !web)web=createWeb(group,(...args)=>shared.silk??=texture(...args))
+    web?.(!!level.web,wingTime,hitAge,scale,reduced)
     crystal?.(!!level.ice,reduced?-1:hitAge,r)
     plate.visible=side.visible=edge.visible=!level.ice
-    material.map=level.ice?frozenWings:wings
+    material.map=level.ice?shared.frozenWings:shared.feathers
     material.opacity=breaking?1-T.MathUtils.smoothstep(hitAge,0,.32):1
     group.position.set(x,y,-d)
     group.scale.setScalar(r*(breaking?1:scale))
     group.rotation.x=hitAge>=0 && !breaking && !reduced ? Math.sin(hitAge*20)*Math.exp(-5*hitAge)*.4 : 0
+    // The local contact point follows both the recoil and the shrinking disk.
+    arrow.visible=hit && !!shot && (!breaking || age<.2)
+    if(arrow.visible){
+      arrow.position.set(shot.relative.x/r,shot.relative.y/r,0)
+      arrow.scale.setScalar((breaking?1-T.MathUtils.smoothstep(age,.1,.2):1)/r)
+      arrow.quaternion.setFromUnitVectors(up,shot.direction)
+    }
     shade.position.set(x,-1.6,-d)
     shade.material.opacity=.44*material.opacity
     shade.scale.set(3.2*r*scale,2*r*scale,1)
     for (const hinge of vanes){
-      hinge.rotation.z=.08+(level.web ? .065 : .21)*Math.sin(time*4.3)
-      hinge.rotation.y=.19+.14*Math.cos(time*4.3)
+      hinge.rotation.z=.08+(level.web ? .065 : .21)*Math.sin(wingTime*4.3)
+      // Sweep both wings back so neither can pass over a nearby bullseye.
+      hinge.rotation.y=hinge.scale.x*(.19+.14*Math.cos(wingTime*4.3))
     }
   }
+  return {root,update}
 }

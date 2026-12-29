@@ -92,7 +92,12 @@
         </button>
       </div>
       <div id="wind" hidden></div>
-      <div id="distance"></div>
+      <div class="panel" id="tally" hidden>0 targets</div>
+      <div class="distance" id="distance"></div>
+      <div class="distance" hidden></div>
+      <div class="distance" hidden></div>
+      <span class="balloon" role="img" aria-label="Surprise balloon" hidden></span>
+      <span class="balloon" role="img" aria-label="Surprise balloon" hidden></span>
       <div id="aim">
         <svg viewBox="0 0 52 52" fill="none" stroke="currentColor" stroke-width="2.2">
           <circle cx="26" cy="26" r="13"/>
@@ -141,6 +146,7 @@
     <h1 id="heading"></h1>
     <p id="description"></p>
     <div id="picker" hidden></div>
+    <button id="festival" hidden type="button">Balloon Festival <small>Endless play</small></button>
     <section id="controls" hidden>
       <div><strong>Aim</strong><span>Mouse or arrow keys</span></div>
       <div><strong>Draw</strong><span>Hold left click or Space</span></div>
@@ -148,7 +154,8 @@
       <div><strong>Rapid fire</strong><span>R · Hold to keep shooting</span></div>
       <div><strong>Slow time</strong><span>F · Slow the whole scene</span></div>
       <p>Tap the two magic buttons to switch powers on or off. You can use both together!</p>
-      <p>Aim the glowing dot at the rings. Hit three targets to move on. Take as many shots as you like.</p>
+      <p>Aim the glowing dot at the rings. Hit three targets in any order. Take as many shots as you like!</p>
+      <p>Pop a balloon for magic aim, frozen targets or double points. Try Balloon Festival in Practice for endless play.</p>
     </section>
     <section id="options" hidden>
       <label><input id="gentle" type="checkbox"> Extra aim help</label>

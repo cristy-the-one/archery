@@ -281,7 +281,7 @@ export function createBow() {
   const stringCenter = v();
   let pose = 0, reload = 1;
 
-  function update({ dt = 1 / 60, time, draw, recoil, aimX, aimY, aspect, nocked, reduced, world = 0, fire = false }) {
+  function update({ dt = 1 / 60, time, draw, recoil, aimX, aimY, aspect, nocked, reduced, world = 0, fire = false, multi = false }) {
     if (camera.aspect !== aspect) {
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
@@ -290,7 +290,9 @@ export function createBow() {
     pose = reduced ? draw : Math.max(draw, pose * Math.exp(-dt * 9));
     reload = nocked ? Math.min(1, Math.max(reload + dt * 5, draw * 6, reduced ? 1 : 0)) : 0;
     const seating = smoothstep(reload, 0, 1);
-    const follow = 0.16 + 0.71 * pose;
+    // On a busy range, keep the bow lower and start following the sight
+    // before the draw, so the player can see the next disk in a sweep.
+    const follow = multi ? 0.34 + 0.53 * pose : 0.16 + 0.71 * pose;
     // Keep the viewmodel inside arm's reach even when aiming near a corner.
     aimX = clamp(aimX * aspect, -0.62, 0.62);
     aimY = clamp(aimY, -0.36, 0.34);
@@ -301,8 +303,8 @@ export function createBow() {
     rim.intensity = world === 2 ? 3.2 : 2.2;
     bow.scale.set(size, size * 0.9, size);
     bow.position.set(
-      (-215 + 54 * pose + 3 * breath * sin(time * 1.9)) * size + aimX * 445 * follow,
-      -243 + 12 * pose + aimY * 402 * follow + 3 * breath * sin(time * 2.4) + kick * 22,
+      ((multi ? -264 : -215) + 54 * pose + 3 * breath * sin(time * 1.9)) * size + aimX * 445 * follow,
+      (multi ? -312 : -243) + 12 * pose + aimY * 402 * follow + 3 * breath * sin(time * 2.4) + kick * 22,
       -920 + kick * 30,
     );
     bow.rotation.z = 0.37 + 0.09 * pose - 0.05 * aimX + kick * 0.07;
