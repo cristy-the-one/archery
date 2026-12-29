@@ -8,6 +8,7 @@ export const slowFactor = .3
 export class Volley {
   arrows = []
   cooldown = 0
+  missed = 0
 
   get flying() { return this.arrows.length > 0 }
 
@@ -26,6 +27,7 @@ export class Volley {
   // centerAt takes seconds from the start of this frame. Account for the
   // fraction of a physics tick still in each arrow's accumulator.
   advance(dt, level, centerAt){
+    this.missed=0
     this.cooldown=Math.max(0,this.cooldown-dt)
     let winner, lastMiss, count=0
     for(const arrow of this.arrows){
@@ -42,6 +44,7 @@ export class Volley {
       if(contact.type==='hit'){
         if(!winner || elapsed<winner.elapsed)winner={arrow,elapsed}
       } else {
+        this.missed++
         lastMiss={arrow,elapsed}
       }
     }

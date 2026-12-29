@@ -24,6 +24,7 @@ let muted = !!progress.muted
 let gentle = !!progress.gentle
 let reduced = progress.reduced ?? matchMedia('(prefers-reduced-motion: reduce)').matches
 let level = levels[index]
+let journey=null, pickerOrigin='pause'
 let world
 let page, landed, drawSource, startDraw, coachUntil
 const volley=new Volley()
@@ -36,7 +37,8 @@ let targetIndex = Math.min(hits,goal-1)
 
 function save(){
   try {
-    localStorage.setItem(saveKey, JSON.stringify({index,hits,score,muted,gentle,reduced}))
+    const saved=journey || {index,hits,score}
+    localStorage.setItem(saveKey, JSON.stringify({...saved,muted,gentle,reduced}))
   } catch { /* Optional, e.g. when playing in a private window. */ }
 }
 
@@ -56,7 +58,7 @@ function updateLabels(){
   $('landscape').dataset.world=level.world
   $('range').toggleAttribute('data-rain',!!level.rain)
   sound.rain(!!level.rain)
-  $('level').textContent='Level '+(index+1)
+  $('level').textContent=(journey?'Practice · ':'Level ')+(index+1)
   $('name').textContent=level.name
   $('points').textContent=score.toLocaleString()
   $('distance').textContent=level.distance+' m'
@@ -66,10 +68,12 @@ function updateLabels(){
   $('wind').hidden=!wind
   $('wind').textContent=(wind<0?'←  ':'')+Math.abs(wind)+' m/s'+(wind>0?'  →':'')
 }
-function newLevel(i){
+function newLevel(i,restoredHits=0){
   index=i
   level=levels[i]
-  targetIndex=hits=phase=misses=age=spawnAge=0
+  phase=misses=age=spawnAge=0
+  hits=restoredHits
+  targetIndex=Math.min(goal-1,hits)
   hit=false
   volley.clear()
   landed=null
@@ -80,7 +84,37 @@ function newLevel(i){
   updateLabels()
   save()
   closeMenu()
+  if(hits===goal)showMenu('win')
 }
+
+// Practice can begin before or after a level. Only the journey writes stars
+// to disk, even if a player changes settings or reloads during practice.
+function practice(i){
+  journey??={index,hits,score}
+  score=0
+  newLevel(i)
+}
+function returnToJourney(){
+  const saved=journey
+  journey=null
+  score=saved.score
+  newLevel(saved.index,saved.hits)
+}
+const themes=['Butterflies','Butterfly rescue','Sun shower','Fire arrows','Fire & ice',
+  'Rain & fire','Moonlit webs','Rain & ice','Fire & ice']
+levels.forEach((range,i)=>{
+  const choice=document.createElement('button')
+  choice.type='button'
+  choice.dataset.world=range.world
+  choice.setAttribute('aria-label',(i+1)+' · '+range.name+' · '+themes[i])
+  const title=document.createElement('b')
+  title.textContent=themes[i]
+  const distance=document.createElement('small')
+  distance.textContent='Level '+(i+1)+' · '+range.distance+' m'
+  choice.append(title,distance)
+  choice.onclick=()=>practice(i)
+  $('picker').append(choice)
+})
 
 function cancelDraw(){
   drawSource=null
@@ -94,7 +128,7 @@ function toggleSpell(which){
     $('rapid').setAttribute('aria-pressed',String(rapid))
     $('instructions').hidden=rapid
     $('rapidInstructions').hidden=!rapid
-    coach(rapid?'Hold to keep shooting!':'Hold to draw. Let go to shoot.',2.4)
+    if(played)coach(rapid?'Hold to keep shooting!':'Hold to draw. Let go to shoot.',2.4)
   } else {
     focused=!focused
     $('focus').setAttribute('aria-pressed',String(focused))
@@ -117,6 +151,7 @@ function closeMenu(){
 function showMenu(kind){
   cancelDraw()
   sound.pause(kind!=='win')
+  if(kind==='pick')pickerOrigin=page
   page=kind
   const next=levels[index+1]
   const last=!next
@@ -128,6 +163,7 @@ function showMenu(kind){
     $('links').append(button)
   }
   $('links').replaceChildren()
+  $('picker').hidden=kind!=='pick'
   $('trophy').hidden=kind!=='win'
   $('controls').hidden=kind!=='help'
   $('options').hidden=kind!=='pause' && kind!=='help'
@@ -143,22 +179,39 @@ function showMenu(kind){
   } else if (kind==='pause'){
     subtitle='Petalshot'
     heading='Taking a break'
-    desc='Level '+(index+1)+' · '+level.name
+    desc=(journey?'Practice':'Level '+(index+1))+' · '+level.name
     button='Resume'
     link('How to play',()=>showMenu('help'))
-    link('Start over',()=>showMenu('reset'))
+    link('Practice',()=>showMenu('pick'))
+    if(journey)link('Back to journey',returnToJourney)
+    else link('Start over',()=>showMenu('reset'))
+  } else if(kind==='pick'){
+    subtitle='Practice'
+    heading='Pick a level'
+    desc='Your journey and stars will stay saved.'
+    button='Back'
+    action=()=>showMenu(pickerOrigin)
   } else if (kind==='reset'){
     subtitle='Petalshot'
     heading='Start from level 1?'
     desc='This will clear your stars and score.'
     button='Keep playing'
     link('Start over',()=>{score=0;newLevel(0)})
+  } else if(kind==='win' && journey){
+    subtitle='Practice · '+level.name
+    heading='Three stars!'
+    desc='You scored '+score.toLocaleString()+' points.'
+    button='Back to journey'
+    action=returnToJourney
+    link('Try again',()=>practice(index))
+    link('Pick a level',()=>showMenu('pick'))
   } else if(kind==='win'){
     subtitle=last?'All 27 stars collected':'Level '+(index+1)+' complete'
     heading=last?'Star archer!':['Beautiful shooting!','Right on target!','Three more stars!'][index%3]
     desc=last?'You reached Aurora Castle with '+score.toLocaleString()+' points. Pip is so proud of you!':next.tip
     button=last?'Play again':'Next · '+next.name
     action=()=>{if(last)score=0;newLevel(last?0:index+1)}
+    if(last)link('Practice',()=>showMenu('pick'))
   }
   $('subtitle').textContent=subtitle
   $('heading').textContent=heading
@@ -178,7 +231,11 @@ $('pause').onclick=pause
 $('help').onclick=()=>showMenu('help')
 $('gentle').onchange=e=>{gentle=e.target.checked;save()}
 $('motion').onchange=e=>{reduced=e.target.checked;document.body.toggleAttribute('data-calm',reduced);save()}
-menu.oncancel=e=>{e.preventDefault(); if(page!=='win') closeMenu()}
+menu.oncancel=e=>{
+  e.preventDefault()
+  if(page==='pick')showMenu(pickerOrigin)
+  else if(page!=='win')closeMenu()
+}
 window.addEventListener('blur',()=>{ if (played || drawSource || inputKeys.size) pause() })
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){pause();sound.pause(true)}
@@ -295,11 +352,10 @@ function resolve(arrow,center){
     save()
   } else {
     sound.miss()
-    misses++
     const low=contact.type==='ground'||contact.position.y<center.y-level.radius
     if(misses===2)coach('Pip’s helping you aim! Try again.')
     else if(misses===4)coach('Extra magic! Aim for the gold star.')
-    else if(low)coach('Hold a little longer, or aim higher.')
+    else if(low)coach(rapid?'Aim a little higher.':'Hold a little longer, or aim higher.')
     else if(contact.position.y>center.y+level.radius)coach('A little lower this time.')
     else if(level.sway)coach('Try aiming just ahead of the target.')
     else coach('Line up the little circle with the star.')
@@ -318,6 +374,7 @@ function simulate(dt){
   const rate=movementRate()
   const targetAt=t=>centerAt(level,targetIndex,phase+t*rate,aspect())
   const result=volley.advance(step,level,targetAt)
+  misses+=volley.missed
   if(result){
     resolve(result.arrow,targetAt(result.elapsed))
     phase+=rate*result.elapsed
@@ -327,7 +384,7 @@ function simulate(dt){
   if(landed && !result){
     age+=dt
     coastAfterMiss(landed,step)
-    if(age >= (hit ? 1 : rapid?.08:.38)){
+    if(age >= (hit ? 1 : rapid ? .08 : .38)){
       if(hits===goal){
         sound.win()
         showMenu('win')
@@ -385,7 +442,7 @@ function render(dt){
   world.render({dt:dt*slow,center,level,time,draw,aim,shot,hit,age,reduced,scale,
     others:volley.arrows.slice(1),
     nocked:!shot || (rapid&&!hit && volley.cooldown<rapidInterval*.72),
-    recoil:Math.max(0,1-(uiTime-lastRelease)/(rapid?.18:.42))})
+    recoil:Math.max(0,1-(uiTime-lastRelease)/(rapid ? .18 : .42))})
 }
 function frame(now){
   const dt=clamp((now-lastFrame)/1000,0,.1)

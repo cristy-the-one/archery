@@ -2,7 +2,7 @@
 
 Double-click **[Petalshot.html](Petalshot.html)** to play in a desktop browser with WebGL 2 enabled. You can copy that single file to another computer. The game works offline, including the artwork, fonts and sounds.
 
-![The enchanted meadow in Petalshot, with Pip the fox and a winged archery target](art/preview.jpg)
+![A fire arrow and a winged ice target in Sunbeam Spring, with Pip and the butterflies](art/preview.jpg)
 
 ## How to play
 
@@ -13,6 +13,8 @@ Aim for the gold star. Hold until the bar fills, then let go. On moving targets,
 | Aim | Move | Arrow keys or W A S D |
 | Draw | Hold the left button | Hold Space |
 | Shoot | Release | Release Space |
+| Toggle Rapid fire | Three arrows | R |
+| Toggle Slow time | Hourglass | F |
 | Cancel a draw | Right-click | Escape to pause |
 | Help | Question mark | H |
 | Pause | Pause button | Escape or P |
@@ -22,18 +24,35 @@ A hit anywhere on the disk earns one star. Light three stars per level to travel
 
 Your browser saves progress, sound and comfort settings locally when it allows storage. Moving the file or changing browsers may start a fresh game. The game has no accounts, tracking or network requests to outside services.
 
+### Try the magic
+
+Press **Escape** and choose **Practice** to try any of the nine levels. Pick **Back to journey** after three hits or from the pause menu to return to your original stars and score. Closing the game during practice also keeps your journey safe.
+
+- **Rapid fire** gives every arrow a full draw. Hold the mouse button or Space and steer as you shoot. A volley can earn one star per target.
+- **Slow time** slows the flying arrows, targets, butterflies and rain to 30% of their usual speed. Aiming and drawing stay responsive. Switch it on mid-flight to watch an arrow curve.
+- Turn either power on or off anytime. They work together and start switched off when you reopen the game.
+
+| Level | What to look for |
+| --- | --- |
+| 1 · Blossom Glade | Butterflies dance above the flowers when you score. |
+| 2 · Petal Path and 7 · Moonrise Garden | Hit the rings to free a butterfly caught in a cobweb. |
+| 3 · Breezy Brook | Watch raindrops fall and splash around the moving target. |
+| 4 · Honey Falls and 6 · Amber Hollow | Flaming arrows leave trails of sparks, even in a sun shower. |
+| 5 · Sunbeam Spring and 9 · Aurora Castle | Shatter the ice with fire arrows. |
+| 8 · Starlight Crossing | Watch the crosswind carry rain past the ice crystals. |
+
 ### A gentle start
 
 - The first two ranges have stationary targets. Later stages add longer distances, sideways motion, bobbing and crosswinds.
 - After every two consecutive misses the sight helps a little more and the target slows down, up to three steps. This resets when you land a shot.
 - Select **Extra aim help** from Help or Pause for a stronger minimum draw, sight correction and slower targets from the beginning.
-- **Less motion** reduces target speed and turns off idle sway, drifting particles, background movement, reward bursts and menu animations. The arrow still flies.
+- **Less motion** slows targets and keeps the butterflies and flames still. It removes the falling rain, idle sway, trails, moving backgrounds, shattering fragments, reward bursts and menu animations. The arrow still flies.
 
 ## How flight works
 
 [The simulation](src/physics.js) advances the arrow tip in 1/120-second steps using midpoint integration. It uses metres, seconds, 9.81 m/s² gravity, a 20 g arrow, quadratic drag relative to moving air, and a short alignment lag for the shaft. Swept contact tests compare ground contact with the disk at the instant the tip crosses its plane. A miss continues beyond that plane.
 
-The bow has a partial draw for a tap. Holding for 680 ms reaches full draw, increasing launch speed from 17 to 32 m/s. The sight is zeroed for a full draw at each range. The glowing dot traces the same model as the shot. Aim assistance acts before release. In flight, the arrow and moving target run at 63% speed so the player can watch the arc.
+The bow has a partial draw for a tap. Holding for 680 ms reaches full draw, increasing launch speed from 17 to 32 m/s. The sight is zeroed for a full draw at each range. The glowing dot traces the same model as the shot. Aim assistance acts before release. Single shots play at 63% speed in flight so the player can watch the arc. Rapid fire uses a 235 ms reload in game time. [Each arrow](src/volley.js) follows its own trajectory against the same moving disk. Only the earliest hit scores.
 
 This is a first-person game from a fixed shooting position. The model approximates the arrow as a point mass for translation and uses a separate visual shaft orientation. The illustrated landscapes provide the distant scenery. The bow, arrow, winged targets, near trees, bushes and effects are rendered in 3D.
 
@@ -45,6 +64,7 @@ Use Node.js 22.12 or newer and npm. The repository includes the playable build f
 - Run `npm test` for physics and level checks.
 - Run `npm run build` to refresh both `dist/index.html` and the identical standalone `Petalshot.html`. Commit the refreshed game with source changes.
 - Run `npx playwright install chromium` once or set `CHROMIUM_PATH` to an existing Chromium executable. Run `npm run playtest` for the offline browser playthrough. Set `EXTRA_HELP=1` for the assisted, reduced-motion run.
+- Run `node tools/powers.mjs` to check the powers, practice rounds and save isolation in the standalone file.
 
 The [level definitions](src/levels.js) control distance, radius, movement, wind and tips. [The grove](src/trees.js) grows trees and shrubs from deterministic seeds with [Dan Greenheck’s EZ Tree](https://www.eztree.dev/) using its [official library](https://github.com/dgreenheck/ez-tree). Custom blossom and leaf art replaces the default textures. The build skips those unused stock textures and embeds dependency notices.
 

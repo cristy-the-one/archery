@@ -20,11 +20,12 @@ body { margin: 0; overflow: hidden; background: #42285e; user-select: none; -web
 #symbols { position:absolute }
 #range { overflow:hidden; isolation: isolate; touch-action:none }
 #landscape {
-  background: #9ce2fa url(../art/glade.webp) center center / 100% 100% no-repeat;
+  background-color:#9ce2fa;background-size:100% 100%;background-position:center;background-repeat:no-repeat;
   transform:scale(1.025); will-change:transform;
 }
-#landscape[data-world="1"] { background-image:url(../art/falls.webp) }
-#landscape[data-world="2"] { background-image:url(../art/moon.webp) }
+[data-world="0"] { background-image:url(../art/glade.webp) }
+[data-world="1"] { background-image:url(../art/falls.webp) }
+[data-world="2"] { background-image:url(../art/moon.webp) }
 #range[data-rain] #landscape {filter:brightness(.91) saturate(.92) hue-rotate(7deg)}
 #timeVeil {
   position:absolute; inset:0; pointer-events:none; opacity:0;
@@ -202,6 +203,25 @@ dialog {
 }
 dialog[open] {animation:pop .22s}
 dialog::backdrop {background:#20103285;backdrop-filter:blur(6px)}
+dialog:has(#picker:not([hidden])) {width:min(37rem,95vw);padding:1.24rem}
+dialog:has(#picker:not([hidden])) .mascot {display:none}
+#picker {display:grid;grid-template-columns:repeat(3,1fr);gap:.65rem;margin-bottom:1.2rem}
+#picker button {
+  border:.12rem solid var(--gold);border-radius:.85rem;
+  background-color:#75519b;background-size:cover;background-position:center;
+  box-shadow:inset 0 -3rem 2rem -.6rem #190a38,0 3px 4px #251831ab;
+  text-shadow:0 2px 3px #37154e,0 0 4px #37154e;
+  display:flex;flex-direction:column;justify-content:end;align-items:center;
+  min-height:clamp(5rem,15vh,6.6rem);padding:.41rem;
+}
+#picker b {font:600 1.06rem/1.1 var(--title)}
+#picker small {font-size:.77rem;color:#ffe599}
+@media(max-width:500px){
+  #picker{gap:.43rem}
+  #picker b{font-size:.9rem}
+  #picker small{font-size:.66rem}
+  #picker button{padding:.32rem}
+}
 .mascot {width:5.7rem; filter:drop-shadow(0 3px 7px #23133282);margin-bottom:.55rem}
 #trophy {
   display:flex;justify-content:center;align-items:center;gap:.22rem;
@@ -258,11 +278,11 @@ input {accent-color:#ffc843;width:1.2rem;height:1.2rem;margin:0}
   #progress {top:5.8rem}
   #wind {top:9rem}
   .score {position:absolute;right:0;top:4.2rem;font-size:1.3rem;height:2.5rem}
-  #prompt {bottom:5.25rem;padding:.65rem .98rem}
+  #prompt {bottom:6.85rem;padding:.65rem .98rem}
   #instructions span {gap:.3rem}
   #instructions i {display:none}
   #instructions {gap:.7rem;font-size:.92rem}
-  #coach {bottom:9.2rem;white-space:normal;width:max-content;max-width:92vw;text-align:center}
+  #coach {bottom:10.8rem;white-space:normal;width:max-content;max-width:92vw;text-align:center}
   #feedback {top:25%;font-size:2rem}
   .stage {padding-right:1rem}
   .portrait {width:4.1rem;height:4.1rem}

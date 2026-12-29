@@ -20,8 +20,8 @@ function waterTexture(splash) {
   } else {
     const grad=c.createLinearGradient(0,0,0,128)
     grad.addColorStop(0,'#83deff00')
-    grad.addColorStop(.58,'#b3f1ff97')
-    grad.addColorStop(.94,'#edffff')
+    grad.addColorStop(.49,'#98eaffc5')
+    grad.addColorStop(.84,'#f4ffff')
     grad.addColorStop(1,'#73dbea9c')
     c.fillStyle=grad
     c.beginPath()
@@ -30,8 +30,13 @@ function waterTexture(splash) {
     c.bezierCurveTo(13,131,115,131,115,112)
     c.quadraticCurveTo(115,93,64,0)
     c.fill()
+    c.beginPath()
+    c.ellipse(39,108,14,9,0,0,Math.PI*2)
+    c.fillStyle='#ffffff'
+    c.fill()
   }
   const map=new T.CanvasTexture(tile)
+  map.anisotropy=4
   map.colorSpace=T.SRGBColorSpace
   return map
 }
@@ -43,7 +48,8 @@ export function createRain(scene){
     const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),
       new T.MeshBasicMaterial({
         transparent:true, depthWrite:false, map:waterTexture(splash),
-        opacity:splash?.78:.72
+        opacity:splash ? .85 : .81,
+        blending:splash ? T.AdditiveBlending : T.NormalBlending
       }), count)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false
@@ -76,7 +82,7 @@ export function createRain(scene){
         if(Math.abs(x)<.14*d && Math.abs(y)<.17*d && size<1.14)continue
         stamp.rotation.set(0,0,Math.atan2(drift,speed))
         stamp.position.set(x,y,-d)
-        stamp.scale.set(.012+.0014*d,.055+size*.107,1)
+        stamp.scale.set(.016+.0021*d,.063+size*.134,1)
         stamp.updateMatrix()
         drops.setMatrixAt(falling++,stamp.matrix)
       } else {
@@ -86,7 +92,7 @@ export function createRain(scene){
         stamp.scale.setScalar((.06+.35*f)*size)
         stamp.updateMatrix()
         ripples.setMatrixAt(splashing,stamp.matrix)
-        ripples.setColorAt(splashing++,color.setScalar(1-f**2))
+        ripples.setColorAt(splashing++,color.setScalar(1-f**4))
       }
     }
     drops.count=falling

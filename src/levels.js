@@ -10,7 +10,7 @@ export const levels = [
   ['Honey Falls', 13, 1.15, 1.15, .16, 1, 0, 'Your arrows have caught a spark! Turn on Rapid fire and hold to shoot.', { fire:true }],
   ['Sunbeam Spring', 15, 1.18, 1.45, .26, 1.05, 0, 'Break the ice with a flaming arrow. Aim a little ahead.', { fire:true, ice:true }],
   ['Amber Hollow', 16, 1.19, 1.7, .3, 1.07, 4, 'The breeze blows right. Follow the glowing dot through the sun shower.', { rain:true, fire:true }],
-  ['Moonrise Garden', 18, 1.25, 2, .42, 1.05, -5, 'More tiny friends need your help. Aim a little to the right of the breeze.', { web:true }],
+  ['Moonrise Garden', 18, 1.25, 2, .42, 1.05, -5, 'More tiny friends need your help. Aim a little right to beat the breeze.', { web:true }],
   ['Starlight Crossing', 20, 1.28, 2.45, .54, 1.12, 6, 'The ice is slippery! Wait for the target to slow down as it turns.', { rain:true, ice:true }],
   ['Aurora Castle', 22, 1.33, 2.85, .72, 1.18, -7, 'Three ice stars to go! Try Rapid fire and Slow time together.', { ice:true, fire:true }],
 ].map(([name,distance,radius,sway,bob,speed,windX,tip,magic],index) => ({

@@ -137,7 +137,7 @@ export function createSound() {
     raining=enabled
     if(!context)return
     if(enabled && !drizzle)drizzle=rustle(2100,0)
-    drizzle?.gain.setTargetAtTime(enabled?.038:0,context.currentTime,.3)
+    drizzle?.gain.setTargetAtTime(enabled ? .038 : 0,context.currentTime,.3)
   }
 
   return {
