@@ -3,8 +3,8 @@ import release from './sounds/release.mp3'
 import star from './sounds/star.mp3'
 
 export function createSound() {
-  let context, master, tension
-  let muted = false, paused = false
+  let context, master, tension, drizzle, noise
+  let muted = false, paused = false, raining = false
   const clips = new Map()
   const audible = () => context && !muted && !paused
 
@@ -52,6 +52,7 @@ export function createSound() {
       master.gain.value = audible() ? 0.8 : 0
       master.connect(context.destination)
       for (const clip of [release, star, glade]) load(clip)
+      if(raining)rain(true)
     }
     if (context.state !== 'running') context.resume().catch(() => {})
   }
@@ -105,12 +106,57 @@ export function createSound() {
     tension = null
   }
 
+  // Filtered noise for the showers, a warm rush of fire, and cracking ice.
+  // Share one buffer so a held volley doesn't allocate samples per arrow.
+  function rustle(cutoff, level, seconds) {
+    if(!noise){
+      noise=context.createBuffer(1,context.sampleRate*3,context.sampleRate)
+      const samples=noise.getChannelData(0)
+      for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
+    }
+    const source=context.createBufferSource()
+    source.buffer=noise
+    const filter=context.createBiquadFilter()
+    filter.type='bandpass'
+    filter.frequency.value=cutoff
+    const shape=volume(level)
+    source.connect(filter).connect(shape)
+    const t=context.currentTime
+    if(seconds){
+      shape.gain.exponentialRampToValueAtTime(.0001,t+seconds)
+      filter.frequency.exponentialRampToValueAtTime(cutoff*.42,t+seconds)
+      source.start(t,Math.random()*2)
+      source.stop(t+seconds)
+    }else{
+      source.loop=true
+      source.start()
+    }
+    return shape
+  }
+  function rain(enabled){
+    raining=enabled
+    if(!context)return
+    if(enabled && !drizzle)drizzle=rustle(2100,0)
+    drizzle?.gain.setTargetAtTime(enabled?.038:0,context.currentTime,.3)
+  }
+
   return {
-    unlock, draw, stopDraw,
+    unlock, draw, stopDraw, rain,
     mute(enabled) { muted = enabled; sync() },
     pause(enabled) { paused = enabled; sync() },
-    shoot() { stopDraw(); play(release, 0.67, 0.95 + Math.random() * 0.09) },
-    hit(bullseye) {
+    shoot(rapid,fire,slow) {
+      stopDraw()
+      play(release, rapid ? .39 : .67, (slow ? .74 : .95) + Math.random() * .09)
+      if(audible() && fire)rustle(900,.13,.28)
+    },
+    spell(on) { pulse(on?380:900,on?900:380,.2,.055) },
+    hit(bullseye,level) {
+      if(audible() && level.ice){
+        rustle(5100,.17,.35)
+        pulse(2070,1560,.18,.027)
+        pulse(3450,1960,.29,.02)
+      }
+      if(level.web)pulse(510,1450,.29,.04)
       pulse(240, 66, 0.17, 0.14)
       play(star, bullseye ? 0.62 : 0.4, bullseye ? 1.13 : 0.93)
     },

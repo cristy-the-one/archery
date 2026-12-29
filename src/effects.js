@@ -1,6 +1,9 @@
 import * as T from 'three'
+import { createFlame } from './flame.js'
+import { STEP } from './physics.js'
 
 const up = new T.Vector3(0,1,0)
+const maxShots=6, trailLength=20
 
 function arrowMesh(soft) {
   const mesh = new T.Group()
@@ -53,8 +56,6 @@ function petalGeometry() {
 }
 
 export function createEffects(scene,soft){
-  const arrow=arrowMesh(soft)
-  scene.add(arrow)
   const dummy=new T.Object3D()
   function batch(geometry,count,colors,map=null){
     const material=new T.MeshBasicMaterial({map, side:T.DoubleSide,transparent:!!map,depthWrite:!map})
@@ -78,8 +79,24 @@ export function createEffects(scene,soft){
   const glows=batch(new T.PlaneGeometry(1,1),48,[0xffa820,0xffe132],soft)
   glows.material.blending=T.AdditiveBlending
   glows.material.opacity=.85
-  const trail=batch(new T.SphereGeometry(1,6,5),16,[0xffdf89,0xfffff1,0xff99db])
-  const trailPoints=[]
+  const capacity=maxShots*trailLength
+  const trail=batch(new T.SphereGeometry(1,6,5),capacity,[0xffdf89,0xfffff1,0xff99db])
+  const blaze=batch(new T.PlaneGeometry(1,1),capacity,[0xff531e,0xff4764],soft)
+  blaze.material.blending=T.AdditiveBlending
+  blaze.material.opacity=.25
+  const embers=batch(twinkle,capacity,[0xffba39,0xfff8b6,0xff6a4f])
+  // Pool the render objects. A shot keeps its trail if it moves between
+  // state.shot and state.others as a new arrow leaves the bow.
+  const prototype=arrowMesh(soft)
+  const slots=Array.from({length:maxShots},(_,index)=>{
+    const arrow=prototype.clone()
+    scene.add(arrow)
+    return {
+      arrow,flame:createFlame(scene),shot:null,
+      path:Array.from({length:trailLength},()=>new T.Vector3()),
+      count:0,sampleTime:0,offset:index*.46,
+    }
+  })
   const origin=new T.Vector3()
   let burstAge=2
   let burstRadius=1
@@ -94,22 +111,89 @@ export function createEffects(scene,soft){
     set.setMatrixAt(i,dummy.matrix)
   }
 
+  function drawShot(slot,state,t) {
+    const {arrow,shot,flame,path}=slot
+    const {level,age,scale,center,reduced}=state
+    const stuck=shot?.impact?.type==='hit'
+    let size=stuck?scale:shot?.impact?T.MathUtils.clamp((.38-age)*6,0,1):1
+    if(stuck && level.ice && !reduced)size*=1-T.MathUtils.smoothstep(age,.1,.2)
+    arrow.visible=!!shot && shot.time>0 && size>0
+    if(!arrow.visible){
+      flame(null,0)
+      return
+    }
+    const d=-shot.position.z
+    // The physics origin is at the eye. Bound the near-field angular size so
+    // the real-length shaft cannot clip the camera during the handoff.
+    arrow.scale.setScalar(size*Math.min(1,d/2.7))
+    arrow.position.copy(shot.position)
+    arrow.quaternion.setFromUnitVectors(up,shot.direction)
+    if(stuck){
+      arrow.position.x=center.x+shot.relative.x*scale
+      arrow.position.y=center.y+shot.relative.y*scale
+    }
+    const airborne=!shot.impact || shot.impact.type==='miss'
+    const burn=level.fire && airborne
+    let angle=0
+    if(airborne){
+      // Ease the near-camera tip off the hand rest into the sight line.
+      const ease=d*Math.exp(-d)
+      arrow.position.y-=.245*ease
+      arrow.position.x-=.18*ease
+      if(burn && !reduced){
+        // Stream against the projected tip velocity (including the derivative
+        // of the near-camera offset). The wake naturally turns at the apex.
+        const {x,y,z}=shot.velocity
+        const dx=(shot.position.x/d-.18*ease)*-z-x
+        const dy=(shot.position.y/d-.245*ease)*-z-y
+        angle=Math.atan2(-dx,dy)
+      }
+    }
+    // Let the hot core curl just in front of the metal cone.
+    flame(arrow.position,burn?Math.min(.4,d*.055)*size:0,t+slot.offset,reduced,angle,.94)
+    if(!airborne || reduced)return
+
+    // Sample by simulation time, so slow motion keeps its luminous arc
+    // and a repeated frame never creates extra sparks at the same spot.
+    const steps=slot.count?Math.round((shot.time-slot.sampleTime)/STEP):1
+    if(steps>0){
+      slot.count=Math.min(trailLength,slot.count+steps)
+      for(let j=slot.count-1;j>=steps;j--)path[j].copy(path[j-steps])
+      for(let j=1;j<Math.min(steps,slot.count);j++)path[j].lerpVectors(arrow.position,path[0],j/steps)
+      path[0].copy(arrow.position)
+      slot.sampleTime=shot.time
+    }
+    for(let i=0;i<slot.count;i++){
+      const {x,y,z}=path[i]
+      const fade=1-i/trailLength
+      const radius=Math.min(.005*-z,.031)*fade*size
+      dummy.rotation.set(0,0,0)
+      put(trail,trail.count++,x,y,z,radius)
+      if(burn){
+        const w=Math.min(.025*-z,.15)*size
+        const a=i*2.39+t*5+slot.offset
+        put(blaze,blaze.count++,x,y,z,w*fade*2.5)
+        dummy.rotation.z=a
+        put(embers,embers.count++,x+w*Math.sin(a),y+w*(Math.cos(a)+1.2-2*fade),z,radius*.69)
+      }
+    }
+  }
+
   return {
     burst(hit,r) {
       burstAge=0
       origin.copy(hit)
       burstRadius=r
     },
-    update({time,dt,shot,hit,age,level,center,scale,reduced}, aspect) {
+    update(state, aspect) {
+      const {time,dt,shot,others=[],level,reduced}=state
       if(world!==level.world){
         world=level.world
         const colors=burstColors[world]
-        for(const particles of [confetti,trail]){
-          for(let i=0;i<particles.instanceColor.count;i++){
-            particles.setColorAt(i,new T.Color(colors[i%colors.length]))
-          }
-          particles.instanceColor.needsUpdate=true
+        for(let i=0;i<confetti.instanceColor.count;i++){
+          confetti.setColorAt(i,new T.Color(colors[i%colors.length]))
         }
+        confetti.instanceColor.needsUpdate=true
         petals.material.color.set([0xffffff,0xffc553,0xb588ff][world])
       }
       const t=reduced ? 1 : time
@@ -151,28 +235,21 @@ export function createEffects(scene,soft){
         confetti.instanceMatrix.needsUpdate=true
       }
 
-      arrow.visible=!!shot && shot.time>0
-      trail.visible=!!shot && (!shot.impact || shot.impact.type==='miss')
-      if(!shot){ trailPoints.length=0; return }
-      arrow.position.copy(shot.position)
-      arrow.quaternion.setFromUnitVectors(up,shot.direction)
-      arrow.scale.setScalar(!hit && shot.impact ? Math.min(1,(.38-age)*6) : scale)
-      if(hit && shot.impact){
-        arrow.position.x=center.x+shot.relative.x*scale
-        arrow.position.y=center.y+shot.relative.y*scale
+      for(const slot of slots){
+        if(slot.shot!==shot && !others.includes(slot.shot))slot.shot=null
       }
-      if(trail.visible){
-        // Ease the near-camera tip off the hand rest into the sight line.
-        const d=-shot.position.z
-        const ease=Math.exp(-d*.8)
-        arrow.position.y-=.13*ease
-        arrow.position.x-=.065*ease
-        trailPoints.unshift(arrow.position.clone())
-        trailPoints.length=Math.min(trailPoints.length,16)
-        dummy.rotation.set(0,0,0)
-        trail.count=trailPoints.length
-        trailPoints.forEach(({x,y,z},i)=>put(trail,i,x,y,z,.027*(1-i/16)))
-        trail.instanceMatrix.needsUpdate=true
+      for(const current of [shot,...others]){
+        if(!current || slots.some(slot=>slot.shot===current))continue
+        const slot=slots.find(item=>!item.shot)
+        if(!slot)break
+        slot.shot=current
+        slot.count=0
+      }
+      trail.count=blaze.count=embers.count=0
+      for(const slot of slots)drawShot(slot,state,t)
+      for(const batch of [trail,blaze,embers]){
+        batch.visible=batch.count>0
+        if(batch.visible)batch.instanceMatrix.needsUpdate=true
       }
     }
   }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { createCrystal, createWeb } from './target-art.js'
 
 function texture(width, height, paint) {
   const canvas = document.createElement('canvas')
@@ -91,8 +92,52 @@ function face(c) {
   star(c,0,0,78)
 }
 
+const ice=['#f9ffff','#74faff','#fff','#417deb','#9bffff']
+function snowFace(c) {
+  c.fillStyle='#fff'
+  c.fillRect(0,0,1024,1024)
+  c.translate(512,512)
+  const lake=['#2273dc','#29caee','#1959ca']
+  const frost=['#fff','#e5fffe','#adebff']
+  for(const [r,colors] of [[512,'#223987'],[504,ice],[483,'#3654b8'],[442,ice],
+      [429,lake],[346,frost],[261,lake],[177,frost]])disk(c,r,colors)
+  for(let i=0;i<24;i++){
+    c.rotate(Math.PI/12)
+    c.beginPath()
+    c.moveTo(-2,-498)
+    c.lineTo(129,-481)
+    c.lineTo(4,-135)
+    c.fillStyle=i%2?'#ffffff4d':'#3568ce3a'
+    c.fill()
+    if(i%3===0) {
+      c.beginPath()
+      for(let arm=0;arm<6;arm++){
+        c.save()
+        c.translate(0,-441)
+        c.rotate(arm*Math.PI/3)
+        c.moveTo(0,0); c.lineTo(0,-61)
+        c.moveTo(-18,-45); c.lineTo(0,-29); c.lineTo(18,-45)
+        c.restore()
+      }
+      c.lineCap='round'
+      c.strokeStyle='#e7ffff'
+      c.lineWidth=10
+      c.stroke()
+    }else{
+      c.save()
+      c.translate(0,-461)
+      disk(c,12,'#b4ffff')
+      c.restore()
+    }
+  }
+  disk(c,114,'#2252b0')
+  disk(c,105,gold)
+  disk(c,91,['#ffbd12','#ff7427'])
+  star(c,0,0,78)
+}
+
 // Feather vanes share a single hand-drawn atlas on the two hinged wings.
-function wing(c) {
+function wing(c,frozen=false) {
   c.scale(2,2)
   const shapes = [
     'M18 146 Q87 148 132 188 Q118 230 27 198 Q5 194 18 146Z',
@@ -103,21 +148,21 @@ function wing(c) {
   c.lineJoin='round'
   for(const [i,d] of shapes.entries()) {
     const path=new Path2D(d)
-    c.strokeStyle='#934356'
+    c.strokeStyle=frozen?'#24468d':'#934356'
     c.lineWidth=15
     c.stroke(path)
-    c.strokeStyle=gradient(c,gold,[30,60,130,214])
+    c.strokeStyle=gradient(c,frozen?ice:gold,[30,60,130,214])
     c.lineWidth=10
     c.stroke(path)
-    c.fillStyle=gradient(c,['#bd8be8','#fad0f1','#fff8ee','#fffffe'],[45,171,126+i*16,112-i*20])
+    c.fillStyle=gradient(c,frozen?['#756bdb','#70dcfa','#cbffff','#fff']:['#bd8be8','#fad0f1','#fff8ee','#fffffe'],[45,171,126+i*16,112-i*20])
     c.fill(path)
   }
   c.save()
   c.translate(46,145)
-  disk(c,39,'#b9554a')
-  disk(c,35,gold)
-  disk(c,26,['#ffc9df','#ff68a0','#b22069'])
-  disk(c,21,['#e43186','#ff86ab'])
+  disk(c,39,frozen?'#334bba':'#b9554a')
+  disk(c,35,frozen?ice:gold)
+  disk(c,26,frozen?['#c8ffff','#456cec','#362996']:['#ffc9df','#ff68a0','#b22069'])
+  disk(c,21,frozen?['#404edf','#5aefff']:['#e43186','#ff86ab'])
   star(c,-3,-5,14,4)
   c.restore()
 }
@@ -174,15 +219,29 @@ export function createTarget(scene, soft) {
     vanes.push(hinge)
   }
 
-  return function updateTarget({x,y},level,time,scale,hitAge) {
+  let web,crystal,frozenWings
+  const wings=material.map
+  return function updateTarget({x,y},level,time,scale,hitAge,reduced=false) {
     const {distance:d,radius:r} = level
+    const breaking=level.ice && hitAge>=0 && !reduced
+    if(level.ice && !crystal){
+      crystal=createCrystal(group,texture(1024,1024,snowFace))
+      frozenWings=texture(512,512,c=>wing(c,true))
+    }
+    if(level.web && !web)web=createWeb(group,texture)
+    web?.(!!level.web,time,hitAge,scale,reduced)
+    crystal?.(!!level.ice,reduced?-1:hitAge,r)
+    plate.visible=side.visible=edge.visible=!level.ice
+    material.map=level.ice?frozenWings:wings
+    material.opacity=breaking?1-T.MathUtils.smoothstep(hitAge,0,.32):1
     group.position.set(x,y,-d)
-    group.scale.setScalar(r*scale)
-    group.rotation.x=hitAge>=0 ? Math.sin(hitAge*20)*Math.exp(-5*hitAge)*.4 : 0
+    group.scale.setScalar(r*(breaking?1:scale))
+    group.rotation.x=hitAge>=0 && !breaking && !reduced ? Math.sin(hitAge*20)*Math.exp(-5*hitAge)*.4 : 0
     shade.position.set(x,-1.6,-d)
+    shade.material.opacity=.44*material.opacity
     shade.scale.set(3.2*r*scale,2*r*scale,1)
     for (const hinge of vanes){
-      hinge.rotation.z=.08+.21*Math.sin(time*4.3)
+      hinge.rotation.z=.08+(level.web ? .065 : .21)*Math.sin(time*4.3)
       hinge.rotation.y=.19+.14*Math.cos(time*4.3)
     }
   }

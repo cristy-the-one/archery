@@ -5,15 +5,16 @@ export const levels = [
   // Name, distance (m), radius (m), horizontal and vertical travel,
   // angular speed, crosswind (m/s), coaching for the next round.
   ['Blossom Glade', 8, 1.02, 0, 0, 0, 0, 'Hit three targets to light up the stars.'],
-  ['Petal Path', 10, 1.06, 0, 0, 0, 0, 'A little farther away. Hold for a stronger shot!'],
-  ['Breezy Brook', 11, 1.08, .74, 0, .98, 0, 'Watch the wings. Aim a little ahead.'],
-  ['Honey Falls', 13, 1.15, 1.15, .16, 1, 0, 'Can you follow a bobbing target?'],
-  ['Sunbeam Spring', 15, 1.18, 1.45, .26, 1.05, 0, 'Give your arrow time to catch up.'],
-  ['Amber Hollow', 16, 1.19, 1.7, .3, 1.07, 4, 'A breeze! The glowing dot shows where your arrow will go.'],
-  ['Moonrise Garden', 18, 1.25, 2, .42, 1.05, -5, 'The breeze blows left. Try aiming a bit to the right.'],
-  ['Starlight Crossing', 20, 1.28, 2.45, .54, 1.12, 6, 'Wait for the target to turn. That’s when it slows down.'],
-  ['Aurora Castle', 22, 1.33, 2.85, .72, 1.18, -7, 'One last flight. Take all the time you need!'],
-].map(([name,distance,radius,sway,bob,speed,windX,tip],index) => ({
+  ['Petal Path', 10, 1.06, 0, 0, 0, 0, 'A butterfly is tangled in silk! Hit the rings to set it free.', { web:true }],
+  ['Breezy Brook', 11, 1.08, .74, 0, .98, 0, 'Watch the raindrops. Try Slow time to follow the moving target.', { rain:true }],
+  ['Honey Falls', 13, 1.15, 1.15, .16, 1, 0, 'Your arrows have caught a spark! Turn on Rapid fire and hold to shoot.', { fire:true }],
+  ['Sunbeam Spring', 15, 1.18, 1.45, .26, 1.05, 0, 'Break the ice with a flaming arrow. Aim a little ahead.', { fire:true, ice:true }],
+  ['Amber Hollow', 16, 1.19, 1.7, .3, 1.07, 4, 'The breeze blows right. Follow the glowing dot through the sun shower.', { rain:true, fire:true }],
+  ['Moonrise Garden', 18, 1.25, 2, .42, 1.05, -5, 'More tiny friends need your help. Aim a little to the right of the breeze.', { web:true }],
+  ['Starlight Crossing', 20, 1.28, 2.45, .54, 1.12, 6, 'The ice is slippery! Wait for the target to slow down as it turns.', { rain:true, ice:true }],
+  ['Aurora Castle', 22, 1.33, 2.85, .72, 1.18, -7, 'Three ice stars to go! Try Rapid fire and Slow time together.', { ice:true, fire:true }],
+].map(([name,distance,radius,sway,bob,speed,windX,tip,magic],index) => ({
+  ice:false, fire:false, web:false, rain:false, ...magic,
   name, distance, radius, sway, bob, speed, wind:new Vector3(windX,0,0), tip,
   world:Math.floor(index/3), elevation:Math.tan(sightElevation(distance))
 }))

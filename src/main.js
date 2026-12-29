@@ -1,4 +1,5 @@
-import { createShot, advanceShot, coastAfterMiss, GROUND_Y } from './physics.js'
+import { coastAfterMiss, GROUND_Y } from './physics.js'
+import { Volley, rapidInterval, slowFactor } from './volley.js'
 import { levels, goal, centerAt, prepareShot, assistLevel, pointsFor } from './levels.js'
 import { createScene } from './scene.js'
 import { createSound } from './sound.js'
@@ -24,7 +25,10 @@ let gentle = !!progress.gentle
 let reduced = progress.reduced ?? matchMedia('(prefers-reduced-motion: reduce)').matches
 let level = levels[index]
 let world
-let page, shot, drawSource, startDraw, launch, coachUntil
+let page, landed, drawSource, startDraw, coachUntil
+const volley=new Volley()
+let rapid=false, focused=false, firedInPress=false
+let uiTime=0, lastRelease=-1, slow=1
 let time=0, phase=0, misses=0, age=0, spawnAge=1, keyTime=0
 let hit=false, played=false, keyboard=false
 let lastFrame=performance.now()
@@ -50,6 +54,8 @@ function toggleSound(){
 function updateLabels(){
   document.body.toggleAttribute('data-calm', reduced)
   $('landscape').dataset.world=level.world
+  $('range').toggleAttribute('data-rain',!!level.rain)
+  sound.rain(!!level.rain)
   $('level').textContent='Level '+(index+1)
   $('name').textContent=level.name
   $('points').textContent=score.toLocaleString()
@@ -65,7 +71,9 @@ function newLevel(i){
   level=levels[i]
   targetIndex=hits=phase=misses=age=spawnAge=0
   hit=false
-  shot=null
+  volley.clear()
+  landed=null
+  lastRelease=-1
   $('feedback').textContent=''
   $('coach').hidden=true
   if (keyboard) { aim.x=0; aim.y=.092 }
@@ -79,6 +87,25 @@ function cancelDraw(){
   sound.stopDraw()
   inputKeys.clear()
 }
+function toggleSpell(which){
+  if(which==='rapid'){
+    cancelDraw()
+    rapid=!rapid
+    $('rapid').setAttribute('aria-pressed',String(rapid))
+    $('instructions').hidden=rapid
+    $('rapidInstructions').hidden=!rapid
+    coach(rapid?'Hold to keep shooting!':'Hold to draw. Let go to shoot.',2.4)
+  } else {
+    focused=!focused
+    $('focus').setAttribute('aria-pressed',String(focused))
+    $('range').toggleAttribute('data-focus',focused)
+    coach(focused?'Time is slowing down!':'Back to normal speed.',2)
+  }
+  $(which).blur()
+  sound.spell(which==='rapid'?rapid:focused)
+}
+$('rapid').onclick=()=>toggleSpell('rapid')
+$('focus').onclick=()=>toggleSpell('focus')
 function closeMenu(){
   page=null
   menu.close()
@@ -161,7 +188,7 @@ document.addEventListener('visibilitychange',()=>{
 function coach(message,seconds=3.5){
   $('coach').textContent=message
   $('coach').hidden=false
-  coachUntil=time+seconds
+  coachUntil=uiTime+seconds
 }
 function drawAmount(){
   return drawSource?clamp((performance.now()-startDraw)/680,0,1):0
@@ -171,24 +198,28 @@ function movementRate(){
   return level.speed*(reduced ? .55 : 1)*[1,.74,.5,.26][assistance]
 }
 function plan(){
-  return prepareShot(aim,drawAmount(),level,aspect(),assistLevel(misses,gentle),
+  return prepareShot(aim,rapid?1:drawAmount(),level,aspect(),assistLevel(misses,gentle),
     t=>centerAt(level,targetIndex,phase+t*movementRate(),aspect()))
 }
 function begin(source){
-  if(drawSource || shot || menu.open || hits===goal)return
+  if(drawSource || menu.open || hits===goal || (!rapid && (landed || volley.flying)))return
   played=true
+  firedInPress=false
   drawSource=source
   startDraw=performance.now()
-  sound.draw()
+  if(!rapid) sound.draw()
+}
+function fire(){
+  if(landed || volley.cooldown>0 || !volley.launch(plan(),level.wind,rapid))return
+  lastRelease=uiTime
+  firedInPress=true
+  $('coach').hidden=true
+  sound.shoot(rapid,level.fire,focused)
 }
 function release(source){
   if(!drawSource || drawSource!==source || menu.open)return
-  const {direction,power}=plan()
+  if(!firedInPress)fire()
   drawSource=null
-  shot=createShot(direction,power,level.wind)
-  launch={phase,rate:movementRate(),aspect:aspect(),time}
-  $('coach').hidden=true
-  sound.shoot()
 }
 function movePointer(e){
   keyboard=false
@@ -219,6 +250,8 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause();return}
   if(e.code==='KeyH' && !e.repeat){showMenu('help');return}
   if(e.code==='KeyM' && !e.repeat){toggleSound();return}
+  if(e.code==='KeyR' && !e.repeat){toggleSpell('rapid');return}
+  if(e.code==='KeyF' && !e.repeat){toggleSpell('focus');return}
   if(e.code==='Space' && e.target.tagName==='BUTTON')return
   if(e.code==='Space'){
     e.preventDefault()
@@ -243,7 +276,9 @@ function moveKeys(dt){
   aim.y=clamp(aim.y+speed*(pressed('ArrowUp','KeyW')-pressed('ArrowDown','KeyS')),-.94,.94)
 }
 
-function resolve(contact,center){
+function resolve(arrow,center){
+  landed=arrow
+  const contact=arrow.impact
   hit=contact.type==='hit'
   age=0
   if(hit){
@@ -251,9 +286,10 @@ function resolve(contact,center){
     score+=points
     hits++
     misses=0
-    shot.relative={x:contact.position.x-center.x,y:contact.position.y-center.y}
-    $('feedback').textContent=(points===100?'Bullseye!':points===75?'Great shot!':'You got it!')+'  +'+points
-    sound.hit(points===100)
+    arrow.relative={x:contact.position.x-center.x,y:contact.position.y-center.y}
+    const cheer=level.web?'Butterfly free!':level.ice?'Ice shattered!':'You got it!'
+    $('feedback').textContent=(points===100?'Bullseye!':points===75&&!level.ice&&!level.web?'Great shot!':cheer)+'  +'+points
+    sound.hit(points===100,level)
     world.burst(contact.position,level.radius)
     updateLabels()
     save()
@@ -271,35 +307,42 @@ function resolve(contact,center){
 }
 
 function simulate(dt){
-  time+=dt
+  uiTime+=dt
   spawnAge+=dt
   moveKeys(dt)
-  if(shot && !shot.impact){
-    const center=t=>centerAt(level,targetIndex,launch.phase+t*launch.rate,launch.aspect)
-    const result=advanceShot(shot,dt*.63,{...level,centerAt:center})
-    phase=launch.phase+shot.time*launch.rate
-    if(result)resolve(result,center(result.time))
-  } else {
-    if(!hit)phase+=dt*movementRate()
-    if(shot){
-      age+=dt
-      coastAfterMiss(shot,dt*.63)
-      if(age >= (hit ? 1 : .38)){
-        if(hits===goal){
-          sound.win()
-          showMenu('win')
-          return
-        }
-        if(hit){
-          spawnAge=0
-          targetIndex=hits
-          $('feedback').textContent=''
-        }
-        shot=null
-        hit=false
+  // Keep the player's hands, input and reward timing responsive. Scenery,
+  // droplets, target and every arrow share the slowed world clock.
+  slow+=((focused?slowFactor:1)-slow)*(1-Math.exp(-dt*13))
+  const step=dt*slow*(volley.flying && !rapid ? .63 : 1)
+  time+=step
+  const rate=movementRate()
+  const targetAt=t=>centerAt(level,targetIndex,phase+t*rate,aspect())
+  const result=volley.advance(step,level,targetAt)
+  if(result){
+    resolve(result.arrow,targetAt(result.elapsed))
+    phase+=rate*result.elapsed
+  } else if(!hit){
+    phase+=step*rate
+  }
+  if(landed && !result){
+    age+=dt
+    coastAfterMiss(landed,step)
+    if(age >= (hit ? 1 : rapid?.08:.38)){
+      if(hits===goal){
+        sound.win()
+        showMenu('win')
+        return
       }
+      if(hit){
+        spawnAge=0
+        targetIndex=hits
+        $('feedback').textContent=''
+      }
+      landed=null
+      hit=false
     }
   }
+  if(rapid && drawSource && !landed && spawnAge>.12 && (firedInPress || drawAmount()>.19))fire()
 }
 
 function position(el,x,y){
@@ -308,17 +351,18 @@ function position(el,x,y){
 }
 function overlay(center,draw){
   const d=level.distance
-  const moving=!!shot && !shot.impact
-  const pulling=!!drawSource
-  $('aim').hidden=moving||hit
+  const moving=volley.flying
+  const pulling=!!drawSource&&!hit
+  $('aim').hidden=(moving&&!rapid)||hit
   $('distance').hidden=hit
   position($('aim'),aim.x,aim.y)
   position($('distance'),center.x*2/(d*aspect()),(center.y-level.radius)*2/d-.085)
-  $('charge').setAttribute('stroke-dashoffset',1-draw)
-  $('power').hidden=!pulling
-  $('instructions').hidden=pulling
-  $('prompt').hidden=!!shot || (played&&!pulling)
-  if(time>coachUntil)$('coach').hidden=true
+  $('charge').setAttribute('stroke-dashoffset',rapid?volley.cooldown/rapidInterval:1-draw)
+  $('power').hidden=!pulling || rapid
+  $('instructions').hidden=pulling || rapid
+  $('rapidInstructions').hidden=!rapid
+  $('prompt').hidden=hit || (played&&!pulling) || (rapid&&pulling)
+  if(uiTime>coachUntil)$('coach').hidden=true
   $('prediction').hidden=true
   if(pulling){
     $('power').firstElementChild.textContent=draw>=1?'Release!':'Drawing'
@@ -333,12 +377,15 @@ function overlay(center,draw){
   $('landscape').style.transform=reduced?'':'scale(1.025) translate('+(-aim.x*.8)+'%,'+aim.y*.75+'%)'
 }
 function render(dt){
-  const center=centerAt(level,targetIndex,phase,shot&&!shot.impact?launch.aspect:aspect())
-  const draw=drawAmount()
+  const center=centerAt(level,targetIndex,phase,aspect())
+  const draw=hit ? 0 : rapid && drawSource ? Math.min(1,drawAmount()*5,1-volley.cooldown/rapidInterval) : drawAmount()
   overlay(center,draw)
   const scale=reduced?1:hit ? clamp((.93-age)/.36,0,1): Math.min(spawnAge*4,1)
-  world.render({dt,center,level,time,draw,aim,shot,hit,age,reduced,scale,
-    nocked:!shot,recoil:shot?Math.max(0,1-(time-launch.time)/.42):0})
+  const shot=landed || volley.arrows[0]
+  world.render({dt:dt*slow,center,level,time,draw,aim,shot,hit,age,reduced,scale,
+    others:volley.arrows.slice(1),
+    nocked:!shot || (rapid&&!hit && volley.cooldown<rapidInterval*.72),
+    recoil:Math.max(0,1-(uiTime-lastRelease)/(rapid?.18:.42))})
 }
 function frame(now){
   const dt=clamp((now-lastFrame)/1000,0,.1)

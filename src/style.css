@@ -25,6 +25,14 @@ body { margin: 0; overflow: hidden; background: #42285e; user-select: none; -web
 }
 #landscape[data-world="1"] { background-image:url(../art/falls.webp) }
 #landscape[data-world="2"] { background-image:url(../art/moon.webp) }
+#range[data-rain] #landscape {filter:brightness(.91) saturate(.92) hue-rotate(7deg)}
+#timeVeil {
+  position:absolute; inset:0; pointer-events:none; opacity:0;
+  background:radial-gradient(ellipse at center, transparent 46%, #80f5fe24 74%, #50e8ff68 95%, #d2ffffaa);
+  box-shadow:inset 0 0 1.7rem #7bf7ff90;
+  transition:opacity .32s;
+}
+#range[data-focus] #timeVeil {opacity:1}
 #game { cursor:none; outline:none }
 .vignette {
   pointer-events:none; background:radial-gradient(ellipse at center,#17012600 55%,#14052d21 100%),
@@ -110,6 +118,44 @@ svg { display:block; width:1em; height:1em; flex:none }
   position:absolute; right:var(--inset); bottom:var(--inset);
   font-size:1.87rem; width:2.8rem; height:2.8rem; text-shadow:0 2px 1px #3f205c;
 }
+#spells {
+  position:absolute; bottom:var(--inset);left:var(--inset);
+  display:flex;gap:.94rem;
+}
+#spells button {
+  display:grid;place-items:center;gap:.27rem;
+  background:none;color:#fff9de;font-size:.88rem;
+  text-shadow:0 2px 3px #201134;
+  -webkit-text-stroke:.19rem #34163a;
+  paint-order:stroke fill;
+  --glow:#ff7855;
+  --glass:radial-gradient(circle at 50% 20%,#b34785,#592257 75%);
+}
+#spells #focus {
+  --glow:#6bffff;
+  --glass:radial-gradient(circle at 50% 20%,#4263ac,#34245c 75%);
+}
+.seal {
+  display:grid;place-items:center;position:relative;
+  height:3.34rem;width:3.34rem;
+  border:.15rem solid transparent;border-radius:100%;
+  background:var(--glass) padding-box, var(--rim) border-box;
+  box-shadow:var(--edge);
+}
+.seal svg {width:2.55rem;height:2.55rem;filter:drop-shadow(0 2px 1px #421547)}
+.seal kbd {
+  position:absolute;right:-.43rem;bottom:-.06rem;
+  font:800 .76rem/1.26rem Nunito,sans-serif;
+  background:#371c50;border:.09rem solid #fcdc91;border-radius:.4rem;
+  box-shadow:0 2px 1px #36183b; min-width:1.28rem;
+}
+#spells button[aria-pressed=true] .seal {
+  border-color:#fffeee;box-shadow:0 0 0 .19rem var(--glow), 0 0 1.25rem .4rem var(--glow), inset 0 0 .68rem var(--glow);
+}
+#spells button[aria-pressed=true] .seal kbd {
+  background:var(--glow);color:#31133a;text-shadow:none;-webkit-text-stroke:0;
+}
+#spells button[aria-pressed=true] {color:var(--glow)}
 #prompt, #wind, #coach, #feedback {
   position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap;
 }
@@ -201,6 +247,12 @@ input {accent-color:#ffc843;width:1.2rem;height:1.2rem;margin:0}
   #name {font-size:1.23rem}
   .actions {gap:.55rem}
   #instructions {gap:.65rem}
+  #spells {gap:.68rem}
+}
+@media(max-width:775px){
+  #spells {bottom:var(--inset)}
+  #prompt {bottom:calc(var(--inset) + 5.2rem)}
+  #coach {bottom:calc(var(--inset) + 9.5rem)}
 }
 @media(max-width:660px){
   #progress {top:5.8rem}
@@ -222,6 +274,20 @@ input {accent-color:#ffc843;width:1.2rem;height:1.2rem;margin:0}
   #progress{top:1.35rem}
   #wind{top:4.1rem}
   #coach{bottom:4.4rem}
+  #spells button{font-size:.77rem}
+  .seal {width:2.7rem;height:2.7rem}
+  .seal svg {width:2.05rem;height:2.05rem}
+  #spells {bottom:10px}
+}
+@media(max-height:500px) and (max-width:685px){
+  #instructions {font-size:.78rem}
+  #instructions svg, #instructions i {display:none}
+  #prompt {left:56%}
+  #progress {scale:.8;transform-origin:left center}
+}
+@media(max-width:450px){
+  .seal kbd {display:none}
+  #spells {gap:1.35rem}
 }
 @media(prefers-reduced-motion: reduce){
   * {animation:none!important;transition:none!important}

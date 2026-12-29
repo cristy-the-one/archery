@@ -3,6 +3,8 @@ import { createTrees } from './trees.js'
 import { createTarget, radialMap, shadow } from './target.js'
 import { createBow } from './bow.js'
 import { createEffects } from './effects.js'
+import { createButterflies } from './butterflies.js'
+import { createRain } from './rain.js'
 
 function plantGrove(scene, map) {
   const forest = createTrees()
@@ -52,6 +54,8 @@ export function createScene(canvas) {
   const map=radialMap()
   const grove=plantGrove(scene,map)
   const target=createTarget(scene,map)
+  const butterflies=createButterflies(scene,map)
+  const rain=createRain(scene)
   const effects=createEffects(scene,map)
   const bow=createBow()
   let aspect
@@ -70,9 +74,11 @@ export function createScene(canvas) {
       const {time,level,center,age,hit,scale,reduced,draw,recoil,nocked,aim} = state
       const breeze=reduced ? 0 : time
       grove(breeze,aspect,level.world)
-      target(center,level,breeze,scale,hit ? age : -1)
+      target(center,level,breeze,scale,hit ? age : -1,reduced)
+      rain(state,aspect)
+      butterflies(state,aspect)
       effects.update(state,aspect)
-      bow.update({dt:state.dt,time,draw,recoil,aimX:aim.x,aimY:aim.y,aspect,nocked,reduced,world:level.world})
+      bow.update({dt:state.dt,time,draw,recoil,aimX:aim.x,aimY:aim.y,aspect,nocked,reduced,world:level.world,fire:level.fire})
       renderer.clear()
       renderer.render(scene,camera)
       renderer.clearDepth()

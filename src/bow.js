@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { createFlame } from './flame.js';
 
 const v = (x, y, z) => new T.Vector3(x, y, z);
 const { sin, cos, PI } = Math;
@@ -268,6 +269,8 @@ export function createBow() {
   makeBow(bow);
   makeArrow(arrow);
   const lights = makeLights(scene, bow, arrow);
+  const flame = createFlame(scene);
+  const tip = v();
 
   const stringMaterial = new T.MeshBasicMaterial({ color: 0xffe7b9 });
   const string = new T.CylinderGeometry(0.82, 0.82, 1, 6);
@@ -278,7 +281,7 @@ export function createBow() {
   const stringCenter = v();
   let pose = 0, reload = 1;
 
-  function update({ dt = 1 / 60, time, draw, recoil, aimX, aimY, aspect, nocked, reduced, world = 0 }) {
+  function update({ dt = 1 / 60, time, draw, recoil, aimX, aimY, aspect, nocked, reduced, world = 0, fire = false }) {
     if (camera.aspect !== aspect) {
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
@@ -331,6 +334,9 @@ export function createBow() {
     arrow.position.copy(nock);
     arrow.position.y -= 560 * (1 - seating);
     lights(time * breath, draw, flex);
+    // Keep the flame immediately behind the jewelled point in projection.
+    tip.set(0, 743, 0).applyMatrix4(arrow.matrixWorld).multiplyScalar(1.09);
+    flame(tip, fire && nocked ? (74 + 25 * draw) * seating : 0, time, reduced);
   }
   return { scene, camera, update };
 }

@@ -42,6 +42,23 @@
         <path d="M3 12h18M12 12V2" stroke="currentColor" stroke-width="2"/>
         <path d="M5 10a6.7 6.7 0 0 1 5-6v6Z" fill="var(--left,transparent)"/>
       </symbol>
+      <path id="bolt" d="M-1 16V-8H-4L0-17 4-8H1V16ZM-1 8l-3-3v5l3 3m2-5 3-3v5l-3 3"/>
+      <symbol id="arrows" viewBox="0 0 48 48">
+        <g transform="translate(24,22) rotate(34)" stroke="#ffedd1" stroke-width=".8" fill="url(#gold)" stroke-linejoin="round">
+          <use href="#bolt" transform="translate(-10,5) scale(.93)"/>
+          <use href="#bolt" transform="translate(10,5) scale(.93)"/>
+          <use href="#bolt"/>
+        </g>
+      </symbol>
+      <symbol id="hourglass" viewBox="0 0 48 48">
+        <g stroke="url(#gold)" stroke-width="2.4" stroke-linejoin="round">
+          <path fill="#66cee0" d="M13 8c0 12 9 13 9 16s-9 4-9 16h22c0-12-9-13-9-16s9-4 9-16Z"/>
+        </g>
+        <path fill="#ffffdd" d="M17 14h14l-7 8ZM16 38l8-8 8 8Z"/>
+        <path stroke="#fff9bc" d="M24 24v11"/>
+        <path stroke="url(#gold)" stroke-width="4" stroke-linecap="round" d="M11 7h26M11 41h26"/>
+        <path fill="white" d="m8 20 1 4 4 1-4 1-1 4-1-4-4-1 4-1Zm31 0 1-4 1 4 4 1-4 1-1 4-1-4-4-1Z"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -49,6 +66,7 @@
     <div id="landscape"></div>
     <canvas id="game" aria-label="Aim with the mouse or arrow keys. Hold the left mouse button or Space to draw. Release to shoot."></canvas>
     <div class="vignette"></div>
+    <div id="timeVeil"></div>
     <div id="hud">
       <div class="stage panel">
         <div class="portrait"><img src="./art/pip.webp" alt="Pip the fox"></div>
@@ -86,6 +104,16 @@
       <div id="prediction" hidden></div>
       <div id="feedback" aria-live="polite"></div>
       <div id="coach" hidden></div>
+      <div id="spells">
+        <button id="rapid" type="button" aria-pressed="false" aria-keyshortcuts="R" title="Rapid fire (R) · Hold to keep shooting">
+          <span class="seal"><svg aria-hidden="true"><use href="#arrows"/></svg><kbd>R</kbd></span>
+          Rapid fire
+        </button>
+        <button id="focus" type="button" aria-pressed="false" aria-keyshortcuts="F" title="Slow time (F) · Slow the whole meadow">
+          <span class="seal"><svg aria-hidden="true"><use href="#hourglass"/></svg><kbd>F</kbd></span>
+          Slow time
+        </button>
+      </div>
       <div id="prompt">
         <div id="instructions">
           <span><svg class="move" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2v26M2 15h26M11 6l4-4 4 4M6 11l-4 4 4 4M11 24l4 4 4-4M24 11l4 4-4 4"/></svg>Move to aim</span>
@@ -95,6 +123,7 @@
           <span><svg><use href="#mouse"/></svg>Release to shoot</span>
         </div>
         <div id="power" hidden><span>Drawing</span><div class="bar"><div></div></div></div>
+        <div id="rapidInstructions" hidden>Hold to keep shooting</div>
       </div>
       <button id="help" type="button" class="round" aria-label="How to play" title="How to play (H)">?</button>
     </div>
@@ -115,7 +144,10 @@
       <div><strong>Aim</strong><span>Mouse or arrow keys</span></div>
       <div><strong>Draw</strong><span>Hold left click or Space</span></div>
       <div><strong>Shoot</strong><span>Let go!</span></div>
-      <p>Hit three targets to move on. The glowing dot shows where your arrow will land. Take as many shots as you like.</p>
+      <div><strong>Rapid fire</strong><span>R · Hold to keep shooting</span></div>
+      <div><strong>Slow time</strong><span>F · Slow the whole scene</span></div>
+      <p>Tap the two magic buttons to switch powers on or off. You can use both together!</p>
+      <p>Aim the glowing dot at the rings. Hit three targets to move on. Take as many shots as you like.</p>
     </section>
     <section id="options" hidden>
       <label><input id="gentle" type="checkbox"> Extra aim help</label>
