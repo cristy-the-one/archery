@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import {
-  GROUND_Y, STEP, advanceShot, createShot, predictImpact, sightElevation,
+  GROUND_Y, STEP, advanceShot, coastAfterMiss, createShot, predictImpact, sightElevation,
 } from '../src/physics.js'
 
 const forward = new Vector3(0, 0, -1)
@@ -80,6 +80,17 @@ test('the rim counts as a hit but the plane outside the disk is a miss', () => {
     assert.equal(result.type, type)
     near(result.offset, x)
   }
+})
+
+test('a miss continues past the disk and stops on the grass without changing the score', () => {
+  const arrow=createShot(forward,0)
+  const result=advanceShot(arrow,.32,{ distance:5, radius:.1, centerAt:centered })
+  assert.equal(result.type,'miss')
+  coastAfterMiss(arrow,1)
+  assert.ok(arrow.position.z < -5)
+  near(arrow.position.y, GROUND_Y)
+  near(result.position.z, -5)
+  assert.equal(arrow.impact,result)
 })
 
 test('the first surface wins even if the plane and ground are millimetres apart', () => {

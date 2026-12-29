@@ -33,7 +33,7 @@ function plantGrove(scene, map) {
       tree.position.x=contact.position.x=x*d*Math.max(.76, Math.min(1.16,aspect/1.73))
       if (world!==lastWorld) {
         for(const mesh of tree.children){
-          mesh.material.color.set([0xffffff,0xffdbab,0x8977eb][world])
+          mesh.material.color.set([0xffffff,0xffdfae,0x9b9eff][world])
         }
       }
     }
@@ -72,7 +72,7 @@ export function createScene(canvas) {
       grove(breeze,aspect,level.world)
       target(center,level,breeze,scale,hit ? age : -1)
       effects.update(state,aspect)
-      bow.update({dt:state.dt,time,draw,recoil,aimX:aim.x,aimY:aim.y,aspect,nocked,reduced})
+      bow.update({dt:state.dt,time,draw,recoil,aimX:aim.x,aimY:aim.y,aspect,nocked,reduced,world:level.world})
       renderer.clear()
       renderer.render(scene,camera)
       renderer.clearDepth()

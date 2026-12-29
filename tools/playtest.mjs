@@ -70,6 +70,13 @@ try {
   assert.equal((await saved()).hits,1)
   assert.match(await page.locator('#coach').textContent(), /Pip/)
   console.log('Keyboard, pause, help, mute, resume, save and assisted retries passed')
+  if(process.env.EXTRA_HELP){
+    await page.keyboard.press('Escape')
+    await page.check('#gentle')
+    await page.check('#motion')
+    await page.click('#primary')
+    assert.ok((await saved()).gentle && (await saved()).reduced)
+  }
   for(const [i,level] of levels.entries()){
     if(i>0) await page.keyboard.press('Enter')
     await page.waitForSelector('#distance:visible')

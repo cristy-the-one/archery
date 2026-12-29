@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 // The production build is a single file, playable offline even from file://.
 export default defineConfig({
   base: './',
+  server: { watch: { ignored: ['**/Petalshot.html', '**/tmp/**'] } },
+  optimizeDeps: { entries: ['index.html'] },
   build: {
     target: 'es2022',
     assetsInlineLimit: 12_000_000,

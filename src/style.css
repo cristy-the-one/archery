@@ -138,7 +138,7 @@ svg { display:block; width:1em; height:1em; flex:none }
 #wind {top:calc(var(--inset) + 4rem);color:#fff4af}
 #aim {width:clamp(35px, 5.4vmin, 60px); color:white;filter:drop-shadow(0 1px 1px #20103b) drop-shadow(0 0 2px #331036)}
 #aim svg {width:100%;height:auto}
-#prediction {width:11px; height:11px; background:#fff; border:2px solid #fffed2; border-radius:100%;box-shadow:0 0 0 2px #632056,0 0 8px 4px #ffdb42}
+#prediction {width:9px; height:9px; background:#fff; border:2px solid #fffed2; border-radius:100%;box-shadow:0 0 0 1px #632056,0 0 8px 4px #ffdb42}
 #feedback {
   top:20%; font:600 2.45rem/1.1 var(--title); color:#ffef83;
   text-shadow:0 3px 0 #542041,0 5px 10px #410d4d90;
@@ -157,6 +157,19 @@ dialog {
 dialog[open] {animation:pop .22s}
 dialog::backdrop {background:#20103285;backdrop-filter:blur(6px)}
 .mascot {width:5.7rem; filter:drop-shadow(0 3px 7px #23133282);margin-bottom:.55rem}
+#trophy {
+  display:flex;justify-content:center;align-items:center;gap:.22rem;
+  filter:drop-shadow(0 0 .45rem #ffbc5655);
+}
+#trophy svg {width:2.65rem; height:2.65rem; animation:pop .46s .14s backwards}
+#trophy svg:first-child {rotate:-19deg}
+#trophy svg:last-child {rotate:19deg;animation-delay:.33s}
+#trophy svg:nth-child(2) {width:3.5rem;height:3.5rem;margin-top:-1.55rem;animation-delay:.23s}
+dialog:has(#trophy:not([hidden])) {
+  background:radial-gradient(ellipse at 50% 20%,#9453a8,#462364 60%,#371753) padding-box,var(--rim) border-box;
+  padding-top:2.45rem;
+}
+#trophy:not([hidden]) + .mascot {margin-top:-.6rem;width:6.8rem}
 h1 {line-height:1.04;font-size:2rem;margin:.5rem 0;color:#fffbdf;text-shadow:0 3px #37154e}
 p {margin:.84rem 0 1rem}
 .primary {
@@ -213,3 +226,4 @@ input {accent-color:#ffc843;width:1.2rem;height:1.2rem;margin:0}
 @media(prefers-reduced-motion: reduce){
   * {animation:none!important;transition:none!important}
 }
+[data-calm] * {animation:none!important;transition:none!important}

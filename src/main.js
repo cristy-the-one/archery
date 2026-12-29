@@ -1,4 +1,4 @@
-import { createShot, advanceShot } from './physics.js'
+import { createShot, advanceShot, coastAfterMiss, GROUND_Y } from './physics.js'
 import { levels, goal, centerAt, prepareShot, assistLevel, pointsFor } from './levels.js'
 import { createScene } from './scene.js'
 import { createSound } from './sound.js'
@@ -48,6 +48,7 @@ function toggleSound(){
   save()
 }
 function updateLabels(){
+  document.body.toggleAttribute('data-calm', reduced)
   $('landscape').dataset.world=level.world
   $('level').textContent='Level '+(index+1)
   $('name').textContent=level.name
@@ -100,6 +101,7 @@ function showMenu(kind){
     $('links').append(button)
   }
   $('links').replaceChildren()
+  $('trophy').hidden=kind!=='win'
   $('controls').hidden=kind!=='help'
   $('options').hidden=kind!=='pause' && kind!=='help'
   $('gentle').checked=gentle
@@ -109,7 +111,7 @@ function showMenu(kind){
     subtitle='Pip’s field guide'
     heading='How to play'
     desc=''
-    button='Back to the glade'
+    button='Back to the game'
     link('Pause menu',()=>showMenu('pause'))
   } else if (kind==='pause'){
     subtitle='Petalshot'
@@ -126,11 +128,10 @@ function showMenu(kind){
     link('Start over',()=>{score=0;newLevel(0)})
   } else if(kind==='win'){
     subtitle=last?'All 27 stars collected':'Level '+(index+1)+' complete'
-    heading=last?'Star archer!':'Beautiful shooting!'
+    heading=last?'Star archer!':['Beautiful shooting!','Right on target!','Three more stars!'][index%3]
     desc=last?'You reached Aurora Castle with '+score.toLocaleString()+' points. Pip is so proud of you!':next.tip
     button=last?'Play again':'Next · '+next.name
     action=()=>{if(last)score=0;newLevel(last?0:index+1)}
-    if(last)link('Replay the last level',()=>{score=0;newLevel(index)})
   }
   $('subtitle').textContent=subtitle
   $('heading').textContent=heading
@@ -149,7 +150,7 @@ $('audio').onclick=()=>{toggleSound(); $('audio').blur()}
 $('pause').onclick=pause
 $('help').onclick=()=>showMenu('help')
 $('gentle').onchange=e=>{gentle=e.target.checked;save()}
-$('motion').onchange=e=>{reduced=e.target.checked;save()}
+$('motion').onchange=e=>{reduced=e.target.checked;document.body.toggleAttribute('data-calm',reduced);save()}
 menu.oncancel=e=>{e.preventDefault(); if(page!=='win') closeMenu()}
 window.addEventListener('blur',()=>{ if (played || drawSource || inputKeys.size) pause() })
 document.addEventListener('visibilitychange',()=>{
@@ -282,7 +283,8 @@ function simulate(dt){
     if(!hit)phase+=dt*movementRate()
     if(shot){
       age+=dt
-      if(age >= (hit ? 1 : .3)){
+      coastAfterMiss(shot,dt*.63)
+      if(age >= (hit ? 1 : .38)){
         if(hits===goal){
           sound.win()
           showMenu('win')
@@ -322,13 +324,13 @@ function overlay(center,draw){
     $('power').firstElementChild.textContent=draw>=1?'Release!':'Drawing'
     $('power').lastElementChild.firstElementChild.style.transform='scaleX('+draw+')'
     const p=plan().impact?.position
-    if(p){
+    if(p && p.y>GROUND_Y){
       const x=p.x*2/(d*aspect()), y=p.y*2/d
       position($('prediction'),x,y)
-      $('prediction').hidden=Math.hypot((x-aim.x)*innerWidth,(y-aim.y)*innerHeight)<16
+      $('prediction').hidden=false
     }
   }
-  if(!reduced)$('landscape').style.transform='scale(1.025) translate('+(-aim.x*.8)+'%,'+aim.y*.75+'%)'
+  $('landscape').style.transform=reduced?'':'scale(1.025) translate('+(-aim.x*.8)+'%,'+aim.y*.75+'%)'
 }
 function render(dt){
   const center=centerAt(level,targetIndex,phase,shot&&!shot.impact?launch.aspect:aspect())

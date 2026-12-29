@@ -66,7 +66,13 @@ export function createEffects(scene,soft){
     return list
   }
   const twinkle=sparkGeometry()
-  const confetti=batch(twinkle,44,[0xffd945,0xff89b6,0xfff8b6,0xffffff,0x83ffed])
+  const burstColors=[
+    [0xffd945,0xff89b6,0xfff8b6,0xffffff,0x83ffed],
+    [0xff982e,0xffd040,0xfff587,0xffffff,0xff8653],
+    [0xba98ff,0x87ffef,0xd4e7ff,0xffffff,0xff8aff],
+  ]
+  let world
+  const confetti=batch(twinkle,44,burstColors[0])
   const petals=batch(petalGeometry(),64,[0xffdfdd,0xff8cb3,0xffafca])
   const fireflies=batch(twinkle,48,[0xfff1a3,0xffffea,0xfefacd])
   const glows=batch(new T.PlaneGeometry(1,1),48,[0xffa820,0xffe132],soft)
@@ -95,6 +101,17 @@ export function createEffects(scene,soft){
       burstRadius=r
     },
     update({time,dt,shot,hit,age,level,center,scale,reduced}, aspect) {
+      if(world!==level.world){
+        world=level.world
+        const colors=burstColors[world]
+        for(const particles of [confetti,trail]){
+          for(let i=0;i<particles.instanceColor.count;i++){
+            particles.setColorAt(i,new T.Color(colors[i%colors.length]))
+          }
+          particles.instanceColor.needsUpdate=true
+        }
+        petals.material.color.set([0xffffff,0xffc553,0xb588ff][world])
+      }
       const t=reduced ? 1 : time
       if(t!==lastTime){
         lastTime=t
@@ -106,7 +123,6 @@ export function createEffects(scene,soft){
           dummy.rotation.set(t*1.7+i,Math.cos(t*2+i),t*1.5+i*2)
           put(petals,i,(u-.5)*d*aspect*1.1,(.5-v)*d*1.08,-d,size)
         }
-        petals.material.color.set([0xffffff,0xffc553,0xb588ff][level.world])
         petals.instanceMatrix.needsUpdate=true
         for(let i=0;i<fireflies.count;i++){
           const {x,y,d}=seeds[63-i]
@@ -135,12 +151,12 @@ export function createEffects(scene,soft){
         confetti.instanceMatrix.needsUpdate=true
       }
 
-      arrow.visible=!!shot && shot.time>0 && (!shot.impact || hit || age<.13)
-      trail.visible=!!shot && !shot.impact
+      arrow.visible=!!shot && shot.time>0
+      trail.visible=!!shot && (!shot.impact || shot.impact.type==='miss')
       if(!shot){ trailPoints.length=0; return }
       arrow.position.copy(shot.position)
       arrow.quaternion.setFromUnitVectors(up,shot.direction)
-      arrow.scale.setScalar(scale)
+      arrow.scale.setScalar(!hit && shot.impact ? Math.min(1,(.38-age)*6) : scale)
       if(hit && shot.impact){
         arrow.position.x=center.x+shot.relative.x*scale
         arrow.position.y=center.y+shot.relative.y*scale

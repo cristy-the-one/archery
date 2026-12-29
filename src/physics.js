@@ -77,6 +77,17 @@ export function advanceShot(shot, dt, target) {
   return null
 }
 
+// A miss crosses an imaginary plane. Let the arrow keep flying behind it
+// while the next arrow is readied, without changing the recorded result.
+export function coastAfterMiss(shot, dt) {
+  if (shot.impact?.type !== 'miss' || shot.position.y <= GROUND_Y) return
+  shot.remainder += dt
+  while (shot.remainder + 1e-12 >= STEP) {
+    shot.remainder -= STEP
+    if (step(shot, Infinity, GROUND_Y) === 'ground') break
+  }
+}
+
 /**
  * Trace the same flight to the target plane, even below ground. Returns
  * {position, time} or null for a direction that cannot reach the range.

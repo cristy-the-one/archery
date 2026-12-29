@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "vite build && node tools/package.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "playtest": "node tools/playtest.mjs Petalshot.html"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "1.1.0",
