@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#362152">
+  <title>Petalshot · A magical archery adventure</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23542f7a'/%3E%3Cpath fill='%23ffcf65' d='m16 2 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <svg width="0" height="0" id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="gold" x2="0" y2="1">
+        <stop stop-color="#fffdd5"/><stop offset=".34" stop-color="#ffdf73"/><stop offset=".73" stop-color="#ec932b"/><stop offset="1" stop-color="#ffe571"/>
+      </linearGradient>
+      <linearGradient id="shine" x2=".28" y2=".96">
+        <stop stop-color="#ffff9c"/><stop offset=".5" stop-color="#ffcf28"/><stop offset="1" stop-color="#ff9b0f"/>
+      </linearGradient>
+      <linearGradient id="plum" x2=".2" y2="1">
+        <stop stop-color="#311f53"/><stop offset=".75" stop-color="#63417e"/><stop offset="1" stop-color="#83619a"/>
+      </linearGradient>
+      <path id="starpath" d="M22.1 4.6q2-4 4 0l5.5 11 12.2 1.8q4.4.6 1.1 3.8l-8.8 8.6 2.1 12.1q.8 4.7-3.4 2.4L24 38.6l-10.9 5.7q-4.1 2.2-3.3-2.4l2.1-12.1-8.8-8.6q-3.3-3.2 1.1-3.8l12.2-1.8Z"/>
+      <symbol id="star" viewBox="0 0 48 48">
+        <use href="#starpath" stroke="#48194c" stroke-width="4" stroke-linejoin="round"/>
+        <use href="#starpath" stroke="url(#gold)" stroke-width="2.7" fill="var(--star, url(#plum))"/>
+        <path opacity="var(--lit,0)" fill="#fffab4" d="M24 7v17L7 20l11.7-1.8ZM24 24l16.5-4-7.5 8.4 1.7 11Z"/>
+        <path opacity="var(--lit,0)" fill="#fffef0" d="m18 13 1.2 5 5.6 1.4-5.6 1.2-1.2 5.2-1.4-5.2-5.5-1.2 5.5-1.4Z"/>
+      </symbol>
+      <symbol id="speaker" viewBox="0 0 32 32">
+        <path fill="currentColor" d="M4 10.7h5l6.5-5.4q2-1.6 2 1.1v19.2q0 2.6-2 1.1L9 21.3H4q-2 0-2-2v-6.6q0-2 2-2Z"/>
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3">
+          <path d="M22 11q4 5 0 10M26 6.8q8 9.2 0 18.4"/>
+        </g>
+      </symbol>
+      <symbol id="silent" viewBox="0 0 32 32">
+        <path fill="currentColor" d="M4 10.7h5l6.5-5.4q2-1.6 2 1.1v19.2q0 2.6-2 1.1L9 21.3H4q-2 0-2-2v-6.6q0-2 2-2Z"/>
+        <path d="m22 13 7 7m0-7-7 7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"/>
+      </symbol>
+      <symbol id="mouse" viewBox="0 0 24 30">
+        <rect x="3" y="1.5" width="18" height="27" rx="9" stroke="currentColor" stroke-width="2.3" fill="none"/>
+        <path d="M3 12h18M12 12V2" stroke="currentColor" stroke-width="2"/>
+        <path d="M5 10a6.7 6.7 0 0 1 5-6v6Z" fill="var(--left,transparent)"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main id="range" aria-label="Petalshot archery range">
+    <div id="landscape"></div>
+    <canvas id="game" aria-label="Aim with the mouse or arrow keys. Hold the left mouse button or Space to draw. Release to shoot."></canvas>
+    <div class="vignette"></div>
+    <div id="hud">
+      <div class="stage panel">
+        <div class="portrait"><img src="./art/pip.webp" alt="Pip the fox"></div>
+        <div class="stage-label">
+          <div class="eyebrow" id="level">Level 1</div>
+          <div id="name">Blossom Glade</div>
+        </div>
+      </div>
+      <div id="progress" role="img" aria-label="0 of 3 targets hit">
+        <span class="flourish"></span>
+        <svg><use href="#star"/></svg>
+        <svg><use href="#star"/></svg>
+        <svg><use href="#star"/></svg>
+        <span class="flourish"></span>
+      </div>
+      <div class="actions">
+        <div class="score panel" aria-label="Points"><svg class="earned"><use href="#star"/></svg><span id="points">0</span></div>
+        <button id="audio" class="round" type="button" aria-label="Mute sounds" title="Sound (M)">
+          <svg><use href="#speaker"/></svg>
+        </button>
+        <button id="pause" class="round" type="button" aria-label="Pause game" title="Pause (Esc)">
+          <svg viewBox="0 0 32 32" fill="currentColor"><rect x="6" y="4" width="7.5" height="24" rx="3"/><rect x="19" y="4" width="7.5" height="24" rx="3"/></svg>
+        </button>
+      </div>
+      <div id="wind" hidden></div>
+      <div id="distance"></div>
+      <div id="aim">
+        <svg viewBox="0 0 52 52" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="26" cy="26" r="13"/>
+          <path d="M26 4v13m0 18v13M4 26h13m18 0h13" stroke-linecap="round"/>
+          <circle cx="26" cy="26" r="2" fill="currentColor" stroke="none"/>
+          <circle id="charge" cx="26" cy="26" r="18" stroke="#ffdf60" stroke-width="3" transform="rotate(-90 26 26)" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+        </svg>
+      </div>
+      <div id="prediction" hidden></div>
+      <div id="feedback" aria-live="polite"></div>
+      <div id="coach" hidden></div>
+      <div id="prompt">
+        <div id="instructions">
+          <span><svg class="move" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2v26M2 15h26M11 6l4-4 4 4M6 11l-4 4 4 4M11 24l4 4 4-4M24 11l4 4-4 4"/></svg>Move to aim</span>
+          <i></i>
+          <span><svg style="--left:currentColor"><use href="#mouse"/></svg>Hold to draw</span>
+          <i></i>
+          <span><svg><use href="#mouse"/></svg>Release to shoot</span>
+        </div>
+        <div id="power" hidden><span>Drawing</span><div class="bar"><div></div></div></div>
+      </div>
+      <button id="help" type="button" class="round" aria-label="How to play" title="How to play (H)">?</button>
+    </div>
+    <div id="loading" role="status">Opening the glade…</div>
+  </main>
+
+  <dialog id="menu" aria-labelledby="heading">
+    <img class="mascot" src="./art/pip.webp" alt="">
+    <div id="subtitle" class="eyebrow"></div>
+    <h1 id="heading"></h1>
+    <p id="description"></p>
+    <section id="controls" hidden>
+      <div><strong>Aim</strong><span>Mouse or arrow keys</span></div>
+      <div><strong>Draw</strong><span>Hold left click or Space</span></div>
+      <div><strong>Shoot</strong><span>Let go!</span></div>
+      <p>Fill three stars to move on. The glowing dot shows where your arrow will land. Take as many shots as you like.</p>
+    </section>
+    <section id="options" hidden>
+      <label><input id="gentle" type="checkbox"> Extra aim help</label>
+      <label><input id="motion" type="checkbox"> Less motion</label>
+    </section>
+    <button id="primary" type="button" class="primary">Resume</button>
+    <div id="links"></div>
+  </dialog>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
